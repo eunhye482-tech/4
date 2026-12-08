@@ -1,2 +1,143 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>프로젝트 4</title></head><body><main><h1>프로젝트 4</h1><p>프로젝트를 준비 중입니다.</p></main></body></html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f4ee">
+<title>영어독해 · 초급·중급·고급</title>
+<style>
+:root{color-scheme:light;--paper:#f6f4ee;--white:#fffefa;--ink:#192e29;--muted:#53645c;--line:#dce1d7;--green:#245c48;--soft:#e7efe7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button,select{min-height:44px;touch-action:manipulation;cursor:pointer}
+button{border:1px solid var(--line);border-radius:10px;background:var(--white);padding:.5rem .8rem}
+:focus-visible{outline:3px solid #94601d;outline-offset:3px}
+[hidden]{display:none!important}
+header{border-bottom:1px solid var(--line);background:var(--white)}
+.bar,main{max-width:1160px;margin:auto;padding-inline:clamp(16px,4vw,48px)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;flex-wrap:wrap}
+.brand{font-weight:750}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+nav [aria-pressed=true],.primary{background:var(--green);color:white;border-color:var(--green)}
+main{padding-block:clamp(26px,5vw,56px)}
+h1{font-size:clamp(1.8rem,4vw,2.85rem);margin:.25em 0;letter-spacing:-.05em}
+p{line-height:1.55}
+.hint,.meta,.meaning{color:var(--muted)}
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:24px 0 18px}
+select,input{border:1px solid #acb9ac;background:var(--white);border-radius:9px;padding:10px;min-height:44px;max-width:100%}
+.card{display:grid;grid-template-columns:minmax(0,1fr);background:var(--white);border:1px solid var(--line);border-radius:16px;margin:0 0 14px;padding:clamp(15px,2.5vw,25px);gap:12px}
+.reading{display:flex;gap:12px;align-items:flex-start}
+.number{flex:none;min-width:48px;background:var(--green);color:white;font-variant-numeric:tabular-nums}
+.sentence{font:clamp(1.16rem,2.3vw,1.5rem)/1.55 Georgia,serif;margin:0;overflow-wrap:anywhere}
+.words{display:flex;gap:7px;flex-wrap:wrap;align-content:start;border-top:1px solid var(--line);padding-top:12px}
+.word{text-align:left;background:var(--soft);border-color:transparent;line-height:1.3}
+.word strong,.word span{display:block}
+.word span{font-size:.83rem;margin-top:3px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#selection{position:sticky;bottom:0;background:var(--ink);color:white;margin-top:12px;padding:12px clamp(12px,3vw,24px) calc(12px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 -5px 24px #192e2926}
+#selection button{color:var(--ink)}
+#selected{overflow-wrap:anywhere}
+#status{position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));right:12px;max-width:calc(100% - 24px);background:var(--green);color:white;border-radius:10px;padding:10px 14px;z-index:1;pointer-events:none}
+#status:empty{display:none}
+#audioPlayer{position:fixed;right:12px;bottom:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:300px;max-width:calc(100% - 24px);z-index:2}
+.saved-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:10px;overflow-wrap:anywhere}
+.saved-row .word{flex:1}
+.mark{justify-self:start}
+.mark[aria-pressed=true]{background:var(--soft);border-color:var(--green);color:var(--green)}
+.quiz-wrap,.metric{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,3vw,24px)}
+.quiz-wrap h2{margin-top:0}
+.question{margin:16px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.question legend{font-weight:700;padding:0 4px}
+.choice{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.choice input{min-height:0;flex:none;accent-color:var(--green)}
+.result:not(:empty){padding:14px 0 0}
+.result p{margin:5px 0}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px;margin:20px 0}
+.metric strong{display:block;font-size:1.45rem;margin-top:5px}
+.report-table{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--white)}
+th,td{padding:12px;text-align:left;border-bottom:1px solid var(--line)}
+td{white-space:nowrap}
+.account-panel{max-width:1160px;margin:18px auto;padding-inline:clamp(16px,4vw,48px)}
+.login-form{display:grid;gap:10px;max-width:24rem}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--white);color:var(--ink)}
+dialog::backdrop{background:#192e2970}
+.reading-notes{margin-top:.75rem}.reading-notes summary{cursor:pointer}.written-question{margin-bottom:1rem}.written-question textarea{display:block;width:100%;margin-top:.5rem;padding:.5rem;font:inherit;box-sizing:border-box}
+
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0}
+.levels button{text-align:left;padding:clamp(10px,3vw,22px);border-radius:14px}
+.levels strong,.levels span{display:block}.levels span{color:var(--muted);font-size:.85rem;margin-top:4px}
+.levels button[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}
+.levels button[aria-pressed=true] span{color:white}
+.library>div{display:flex;align-items:center;gap:8px}
+.overview{margin:14px 0}.overview summary,.reading-notes summary{font-weight:700;cursor:pointer}
+.overview p{margin:12px 0 0}.chunk{overflow-wrap:anywhere}
+#resume{margin-top:5px}
+@media(max-width:420px){.library>div{display:grid;flex:1 1 42%}.library select{width:100%}.levels button{text-align:center}}
+
+</style>
+</head>
+
+<body>
+<header><div class="bar"><span class="brand">영어독해</span><nav aria-label="학습 메뉴">
+<button id="studyTab" type="button" aria-pressed="true">문장 학습</button>
+<button id="bookTab" type="button" aria-pressed="false">내 단어장</button>
+<button id="reportTab" type="button" aria-pressed="false">학습 현황</button>
+</nav></div></header>
+<main>
+<section id="study">
+<h1>영어독해 연습</h1>
+<div id="levels" class="levels" aria-label="난이도 선택">
+<button type="button" data-level="beginner" aria-pressed="true"><strong>초급</strong><span>731개 지문</span></button>
+<button type="button" data-level="intermediate" aria-pressed="false"><strong>중급</strong><span>준비 중</span></button>
+<button type="button" data-level="advanced" aria-pressed="false"><strong>고급</strong><span>준비 중</span></button>
+</div>
+<p id="levelStatus" class="hint" role="status" hidden></p>
+<div id="beginner">
+<button id="resume" type="button" hidden>이어서 학습</button>
+<div class="toolbar library">
+<div><label for="grade">학년</label><select id="grade"></select></div>
+<div><label for="year">연도</label><select id="year"></select></div>
+<div><label for="exam">시험 월</label><select id="exam"></select></div>
+<div><label for="passage">지문</label><select id="passage"></select></div>
+</div>
+<p class="hint" id="loading" role="status" hidden></p>
+<button id="retry" type="button" hidden>다시 불러오기</button>
+<div id="reading" hidden>
+<h2 id="readingTitle"></h2>
+<p class="hint">문장 앞 번호를 누르면 문장을, 단어나 표현을 누르면 해당 음성을 들을 수 있어요.</p>
+<p class="meta" id="count" role="status"></p>
+<details class="quiz-wrap overview"><summary>전체 지문 읽기</summary><p id="fullText" class="sentence" lang="en"></p></details>
+<div id="sentences"></div>
+<details class="quiz-wrap overview"><summary>이 지문의 어휘 20개</summary><div id="passageWords" class="words"></div></details>
+<div class="quiz-wrap"><h2>객관식 3문제</h2><form id="quiz"></form><div id="written"></div></div>
+</div>
+<div id="selection" hidden><span id="selected"></span><div class="actions">
+<label for="destination">저장할 단어장</label><select id="destination"></select>
+<button id="save" type="button">단어장에 추가</button><button id="close" type="button" aria-label="단어 선택 닫기">닫기</button>
+</div></div>
+</div>
+</section>
+<section id="books" hidden>
+<h1>내 단어장</h1><p class="hint">저장한 단어는 이 브라우저에서 다시 볼 수 있어요.</p>
+<div class="toolbar"><label for="book">단어장</label><select id="book"></select>
+<form class="actions" id="create"><input id="name" maxlength="30" placeholder="새 단어장 이름" aria-label="새 단어장 이름" required><button class="primary">만들기</button></form></div>
+<div id="saved"></div>
+</section>
+<section id="report" hidden>
+<h1>학습 현황</h1><p class="hint">이 브라우저에서 학습한 지문의 기록이에요.</p>
+<div id="metrics" class="metrics"></div>
+<h2>영역별 정답률</h2><p class="hint">지문별 최근 응시 기준</p><ul id="skills"></ul>
+<h2>지문별 기록</h2>
+<div class="report-table" tabindex="0" aria-label="지문별 학습 기록 표"><table>
+<thead><tr><th>지문</th><th>완료 문장</th><th>활동 시간</th><th>첫 점수</th><th>최근 점수</th><th>응시 횟수</th></tr></thead>
+<tbody id="reportRows"></tbody></table></div>
+</section>
+<div id="status" role="status"></div>
+<audio id="audioPlayer" preload="none" controls aria-label="영어 음성 재생" hidden></audio>
+</main>
+<script src="data/index.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
