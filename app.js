@@ -2021,8 +2021,8 @@ function questionsFor(passage,key) {
     if (quote) return [topicQuestion,{quote:quote.english,choices:rule.choices,explanation:rule.explanation}];
   }
 
-  const quote = rows.filter(row => row.index > 0 && row.index < last && row.index !== topic.index)
-    .sort((a,b) => overlap(b.index,topic.index) - overlap(a.index,topic.index))[0] || rows[0];
+  const quote = rows.filter(row => row.index > 0 && row.index < rows.length - 1 && row.index !== topic.index)
+    .sort((a,b) => overlap(b,topic) - overlap(a,topic))[0] || rows[0];
   return [topicQuestion,{
     quote:quote.english,
     choices:[
