@@ -32,15 +32,18 @@ select,input{border:1px solid #b9c9da;background:var(--white);border-radius:9px;
 .reading{display:flex;gap:12px;align-items:flex-start}
 .number{flex:none;min-width:48px;background:var(--blue);color:white;font-variant-numeric:tabular-nums}
 .sentence{font:clamp(1.16rem,2.3vw,1.5rem)/1.55 Georgia,serif;margin:0;overflow-wrap:anywhere}
-.words{display:flex;gap:7px;flex-wrap:wrap;align-content:start;border-top:1px solid var(--line);padding-top:12px}
+.text-word{display:inline;background:transparent;border:0;border-radius:.2em;padding:0;min-height:0;font:inherit;color:inherit;text-align:inherit;touch-action:manipulation}
+.text-word:hover,.text-word[aria-expanded=true]{background:#dceeff;color:var(--blue)}
+.text-word:hover{text-decoration:underline;text-underline-offset:.13em}
+.text-word:focus-visible{outline-offset:1px}
+#selection input{color:var(--ink)}
 .word{text-align:left;background:var(--soft);border-color:transparent;line-height:1.3}
 .word strong,.word span{display:block}
 .word span{font-size:.83rem;margin-top:3px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#selection{position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;width:min(680px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;margin-inline:auto;background:var(--blue);color:white;padding:12px clamp(12px,3vw,24px);border-radius:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 5px 24px #142b4833}
+#selection{min-width:0;margin:8px 0;background:var(--blue);color:white;padding:12px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #selection button,#selection select{color:var(--ink)}
 #selection #save{background:#e8f1fb;border-color:#e8f1fb;font-weight:700}
-body:has(#selection:not([hidden])) #audioPlayer{top:12px;bottom:auto}
 #selected{overflow-wrap:anywhere}
 #status{position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));right:12px;max-width:calc(100% - 24px);background:var(--blue);color:white;border-radius:10px;padding:10px 14px;z-index:4;pointer-events:none}
 #status:empty{display:none}
@@ -110,16 +113,15 @@ dialog::backdrop{background:#142b4870}
 <button id="retry" type="button" hidden>다시 불러오기</button>
 <div id="reading" hidden>
 <h2 id="readingTitle"></h2>
-<p class="hint">문장 앞 번호를 누르면 문장을, 단어나 표현을 누르면 해당 음성을 들을 수 있어요.</p>
+<p class="hint">문장 앞 번호로 문장을 듣고, 본문에서 단어나 표현을 누르면 발음과 뜻을 확인할 수 있어요.</p>
 <p class="meta" id="count" role="status"></p>
-<details class="quiz-wrap overview"><summary>전체 지문 읽기</summary><p id="fullText" class="sentence" lang="en"></p></details>
+<details class="quiz-wrap overview"><summary>전체 지문 읽기</summary><div id="fullText" lang="en"></div></details>
 <div id="sentences"></div>
-<details class="quiz-wrap overview"><summary>이 지문의 어휘 20개</summary><div id="passageWords" class="words"></div></details>
 <div class="quiz-wrap"><h2>객관식 3문제</h2><form id="quiz"></form><div id="written"></div></div>
 </div>
-<div id="selection" hidden><span id="selected"></span><div class="actions">
+<div id="selection" role="region" aria-label="단어와 표현" hidden><span id="selected" aria-live="polite"></span><div class="actions">
 <label for="destination">저장할 단어장</label><select id="destination"></select>
-<button id="save" type="button">내 단어장에 추가</button><button id="close" type="button" aria-label="단어 선택 닫기">닫기</button>
+<button id="save" type="button">내 단어장에 추가</button><button id="close" type="button">닫기</button>
 </div></div>
 </div>
 </section>
@@ -142,6 +144,7 @@ dialog::backdrop{background:#142b4870}
 <audio id="audioPlayer" preload="none" controls aria-label="영어 음성 재생" hidden></audio>
 </main>
 <script src="data/index.js"></script>
-<script src="app.js?v=29d315e"></script>
+<script src="data/vocabulary.js?v=1"></script>
+<script src="app.js?v=718d17b"></script>
 </body>
 </html>
