@@ -3,54 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f6f4ee">
+<meta name="theme-color" content="#142b48">
 <title>영어독해 · 초급·중급·고급</title>
 <style>
-:root{color-scheme:light;--paper:#f6f4ee;--white:#fffefa;--ink:#192e29;--muted:#53645c;--line:#dce1d7;--green:#245c48;--soft:#e7efe7}
+:root{color-scheme:light;--paper:#eef3f8;--white:#ffffff;--ink:#172b45;--muted:#53687e;--line:#dce4ee;--blue:#142b48;--soft:#e8f1fb}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,sans-serif}
 button,select,input{font:inherit;color:inherit}
 button,select{min-height:44px;touch-action:manipulation;cursor:pointer}
 button{border:1px solid var(--line);border-radius:10px;background:var(--white);padding:.5rem .8rem}
-:focus-visible{outline:3px solid #94601d;outline-offset:3px}
+:focus-visible{outline:3px solid #287bc1;outline-offset:3px}
 [hidden]{display:none!important}
-header{border-bottom:1px solid var(--line);background:var(--white)}
+header{border-bottom:1px solid var(--blue);background:var(--blue);color:white}
+header nav button{background:#294665;color:white;border-color:#45617e}
+header nav [aria-pressed=true]{background:var(--white);color:var(--blue);border-color:var(--white)}
 .bar,main{max-width:1160px;margin:auto;padding-inline:clamp(16px,4vw,48px)}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;flex-wrap:wrap}
 .brand{font-weight:750}
 nav{display:flex;gap:8px;flex-wrap:wrap}
-nav [aria-pressed=true],.primary{background:var(--green);color:white;border-color:var(--green)}
+nav [aria-pressed=true],.primary{background:var(--blue);color:white;border-color:var(--blue)}
 main{padding-block:clamp(26px,5vw,56px)}
 h1{font-size:clamp(1.8rem,4vw,2.85rem);margin:.25em 0;letter-spacing:-.05em}
 p{line-height:1.55}
 .hint,.meta,.meaning{color:var(--muted)}
 .toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:24px 0 18px}
-select,input{border:1px solid #acb9ac;background:var(--white);border-radius:9px;padding:10px;min-height:44px;max-width:100%}
+select,input{border:1px solid #b9c9da;background:var(--white);border-radius:9px;padding:10px;min-height:44px;max-width:100%}
 .card{display:grid;grid-template-columns:minmax(0,1fr);background:var(--white);border:1px solid var(--line);border-radius:16px;margin:0 0 14px;padding:clamp(15px,2.5vw,25px);gap:12px}
 .reading{display:flex;gap:12px;align-items:flex-start}
-.number{flex:none;min-width:48px;background:var(--green);color:white;font-variant-numeric:tabular-nums}
+.number{flex:none;min-width:48px;background:var(--blue);color:white;font-variant-numeric:tabular-nums}
 .sentence{font:clamp(1.16rem,2.3vw,1.5rem)/1.55 Georgia,serif;margin:0;overflow-wrap:anywhere}
 .words{display:flex;gap:7px;flex-wrap:wrap;align-content:start;border-top:1px solid var(--line);padding-top:12px}
 .word{text-align:left;background:var(--soft);border-color:transparent;line-height:1.3}
 .word strong,.word span{display:block}
 .word span{font-size:.83rem;margin-top:3px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#selection{position:sticky;bottom:0;background:var(--ink);color:white;margin-top:12px;padding:12px clamp(12px,3vw,24px) calc(12px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 -5px 24px #192e2926}
-#selection button{color:var(--ink)}
+#selection{position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;width:min(680px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;margin-inline:auto;background:var(--blue);color:white;padding:12px clamp(12px,3vw,24px);border-radius:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 5px 24px #142b4833}
+#selection button,#selection select{color:var(--ink)}
+#selection #save{background:#e8f1fb;border-color:#e8f1fb;font-weight:700}
+body:has(#selection:not([hidden])) #audioPlayer{top:12px;bottom:auto}
 #selected{overflow-wrap:anywhere}
-#status{position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));right:12px;max-width:calc(100% - 24px);background:var(--green);color:white;border-radius:10px;padding:10px 14px;z-index:1;pointer-events:none}
+#status{position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));right:12px;max-width:calc(100% - 24px);background:var(--blue);color:white;border-radius:10px;padding:10px 14px;z-index:4;pointer-events:none}
 #status:empty{display:none}
 #audioPlayer{position:fixed;right:12px;bottom:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:300px;max-width:calc(100% - 24px);z-index:2}
 .saved-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:10px;overflow-wrap:anywhere}
 .saved-row .word{flex:1}
 .mark{justify-self:start}
-.mark[aria-pressed=true]{background:var(--soft);border-color:var(--green);color:var(--green)}
+.mark[aria-pressed=true]{background:var(--soft);border-color:var(--blue);color:var(--blue)}
 .quiz-wrap,.metric{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,3vw,24px)}
 .quiz-wrap h2{margin-top:0}
 .question{margin:16px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;min-width:0}
 .question legend{font-weight:700;padding:0 4px}
 .choice{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
-.choice input{min-height:0;flex:none;accent-color:var(--green)}
+.choice input{min-height:0;flex:none;accent-color:var(--blue)}
 .result:not(:empty){padding:14px 0 0}
 .result p{margin:5px 0}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px;margin:20px 0}
@@ -62,13 +66,13 @@ td{white-space:nowrap}
 .account-panel{max-width:1160px;margin:18px auto;padding-inline:clamp(16px,4vw,48px)}
 .login-form{display:grid;gap:10px;max-width:24rem}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--white);color:var(--ink)}
-dialog::backdrop{background:#192e2970}
+dialog::backdrop{background:#142b4870}
 .reading-notes{margin-top:.75rem}.reading-notes summary{cursor:pointer}.written-question{margin-bottom:1rem}.written-question textarea{display:block;width:100%;margin-top:.5rem;padding:.5rem;font:inherit;box-sizing:border-box}
 
 .levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0}
 .levels button{text-align:left;padding:clamp(10px,3vw,22px);border-radius:14px}
 .levels strong,.levels span{display:block}.levels span{color:var(--muted);font-size:.85rem;margin-top:4px}
-.levels button[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}
+.levels button[aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}
 .levels button[aria-pressed=true] span{color:white}
 .library>div{display:flex;align-items:center;gap:8px}
 .overview{margin:14px 0}.overview summary,.reading-notes summary{font-weight:700;cursor:pointer}
@@ -115,7 +119,7 @@ dialog::backdrop{background:#192e2970}
 </div>
 <div id="selection" hidden><span id="selected"></span><div class="actions">
 <label for="destination">저장할 단어장</label><select id="destination"></select>
-<button id="save" type="button">단어장에 추가</button><button id="close" type="button" aria-label="단어 선택 닫기">닫기</button>
+<button id="save" type="button">내 단어장에 추가</button><button id="close" type="button" aria-label="단어 선택 닫기">닫기</button>
 </div></div>
 </div>
 </section>
