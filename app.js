@@ -239,11 +239,76 @@ function details(title,...contents) {
 }
 
 function chunks(sentence) {
-  if (sentence === 'Think of a student who has to clean a classroom after school.') {
-    return 'Think of a student / who has to clean a classroom / after school.';
+  const words = sentence.match(/\S+/g) || [];
+  if (words.length < 5) return sentence;
+  const terms = words.map(word => word.toLowerCase().replace(/^[("'“‘]+|[.,!?;:)"'”’]+$/g,''));
+  const determiners = /^(?:a|an|the|this|that|these|those|my|your|his|her|its|our|their|some|any|each|every|another|both|no|such|many|much|few|several)$/;
+  const pronouns = /^(?:i|you|he|she|it|we|they|someone|anyone|everyone|something|anything|nothing)$/;
+  const auxiliaries = /^(?:am|is|are|was|were|be|been|being|can|could|may|might|must|shall|should|will|would|do|does|did|have|has|had)(?:n't)?$/;
+  const prepositions = /^(?:about|above|across|after|against|along|among|around|as|at|before|behind|below|between|by|despite|during|for|from|in|inside|into|of|off|on|onto|out|over|past|since|through|throughout|to|toward|under|until|up|upon|with|within|without)$/;
+  const linkers = /^(?:and|or|but|yet|so|than|when|whenever|where|whether|while|who|whose|which|what|why|how|if|unless|although|because|once)$/;
+  const verbs = /^(?:accept|add|affect|allow|appear|ask|avoid|becom|begin|believ|belong|bring|build|call|care|chang|choos|com|compar|consider|continu|creat|decid|describ|develop|disappear|discover|do|draw|encourag|end|expect|explain|fac|feel|felt|find|follow|forg|form|get|giv|go|grow|happen|hear|help|hold|includ|increas|influenc|involv|join|keep|know|learn|leav|let|lik|liv|look|los|mak|mean|meet|mov|need|notic|offer|open|pay|play|point|prefer|preserv|prevent|provid|put|reach|read|receiv|reduc|relat|remain|remember|replac|requir|rais|respond|return|run|say|seem|see|send|serv|show|sit|sound|speak|spend|stand|start|stay|stop|studi|study|suggest|support|tak|talk|teach|tell|thank|think|told|took|treat|tri|try|turn|understand|us|valu|view|visit|wait|want|watch|went|work|writ)(?:e|es|s|ed|d|ing|t|en|n|ne)?$/;
+  const fixed = /\b(?:a lot of|a number of|at (?:all|first|last|least|once|the same time)|as (?:a result|long as|soon as|well as)|because of|both sides|by the way|each other|even (?:if|when|though)|for (?:example|instance)|in (?:addition to|front of|order to|spite of|fact)|instead of|kind of|more than|no longer|one another|out of|rather than|such as|used to|have to|has to|had to|going to|able to|according to|due to|look(?:s|ed|ing)? (?:at|for|after|up)|take(?:s|n)? (?:care of|part in|place)|pay(?:s|ing)? attention to)\b/g;
+  const joined = terms.join(' ');
+  const protectedBreaks = new Set();
+  for (const match of joined.matchAll(fixed)) {
+    const start = joined.slice(0,match.index).split(' ').length - 1;
+    const size = match[0].split(' ').length;
+    for (let index = start + 1; index < start + size; index++) protectedBreaks.add(index);
   }
-  return sentence.replace(/^(\s*(?:if|when|although|once|while|after|before)\b[^,]+),\s+/i,'$1, / ')
-    .replace(/([^\s/])\s+(?=(?:who|which|because|although|unless)\s)/gi,'$1 / ');
+
+  function boundary(index) {
+    if (index === words.length) return 0;
+    const before = terms[index - 1];
+    const after = terms[index];
+    if (/[,:;]["”’)]*$/.test(words[index - 1])) return 8;
+    if (protectedBreaks.has(index)) return -24;
+    if (auxiliaries.test(before) || /^(?:not|never|very|quite|really|only|too|just|almost|especially|still|no)$/.test(before)) return -13;
+    if (prepositions.test(before) || linkers.test(before)) return -13;
+    if (determiners.test(before) && !(before === 'that' && (pronouns.test(after) || determiners.test(after)))) return -15;
+    if (before === 'also' && verbs.test(after)) return -7;
+    if (/^[—–-]$/.test(words[index]) || /^[—–-]$/.test(words[index - 1])) return -12;
+    if (after === 'even' && /^(?:if|when|though)$/.test(terms[index + 1])) return 9;
+    if (after === 'that' && (determiners.test(terms[index + 1]) || pronouns.test(terms[index + 1]) || /ing$/.test(terms[index + 1] || ''))) return 7;
+    if (linkers.test(after)) return 7;
+    if (prepositions.test(after)) {
+      if (after === 'of') return -8;
+      if (after === 'to' && (auxiliaries.test(before) || /^(?:want|wants|wanted|need|needs|needed|try|tries|tried|seem|seems|seemed|begin|begins|began|start|starts|started)$/.test(before))) return -9;
+      return 6;
+    }
+    if (after === 'still' && (auxiliaries.test(terms[index + 1]) || verbs.test(terms[index + 1]))) return 5;
+    if (auxiliaries.test(after)) return 5;
+    if (verbs.test(after)) return 4;
+    if (determiners.test(after) && /ing$/.test(before)) return -5;
+    if (determiners.test(after) || pronouns.test(after)) return 2;
+    if (/^[A-Z]/.test(words[index]) && /^[A-Z]/.test(words[index - 1])) return -8;
+    if (/-$/.test(words[index - 1]) || /^(?:own|same|other|new|old|different|small|large|long|short|young|good|bad|first|last|next|real|main|whole)$/.test(before)) return -7;
+    return -4;
+  }
+
+  const scores = Array(words.length + 1).fill(-Infinity);
+  const previous = Array(words.length + 1).fill(0);
+  scores[0] = 0;
+  for (let end = 1; end <= words.length; end++) {
+    const breakScore = boundary(end);
+    for (let start = Math.max(0,end - 11); start < end; start++) {
+      const length = end - start;
+      if (words.slice(start,end - 1).some((word,offset) =>
+        /[;:]$/.test(word) || (/,["”’)]*$/.test(word) && pronouns.test(terms[start + offset + 1])))) continue;
+      const lengthScore = [0,-12,-1,2,2,0,-3,-7,-12,-18,-25,-33][length];
+      const score = scores[start] + lengthScore + breakScore - (start ? 2 : 0);
+      if (score > scores[end]) {
+        scores[end] = score;
+        previous[end] = start;
+      }
+    }
+  }
+
+  const phrases = [];
+  for (let end = words.length; end > 0; end = previous[end]) {
+    phrases.unshift(words.slice(previous[end],end).join(' '));
+  }
+  return phrases.join(' / ');
 }
 
 function grammarPoint(sentence) {
