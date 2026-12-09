@@ -299,6 +299,8 @@ const basicMeanings = new Map(Object.entries({
 
 const passiveMeanings = new Map([
   ["cleaned","청소되다"],
+  ["challenged","도전받다, 위협받다"],
+  ["played","진행되다, 연주되다"],
   ["made","만들어지다"],
   ["used","사용되다"],
   ["needed","필요하다"],
@@ -490,6 +492,10 @@ function grammarPhraseMeaning(key,nextWord) {
   const [first,second,...rest] = key.split(' ');
   if (!beForms.test(first)) return '';
   if (rest.length) {
+    if (second === 'being') {
+      const passive = grammarPhraseMeaning('being ' + rest.join(' '),nextWord);
+      if (passive) return passive.split(', ').map(gloss => gloss.replace(/다$/,'는 중이다')).join(' / ');
+    }
     if (second === 'used' && rest.join(' ') === 'to' && gerundMeanings.has(nextWord)) return '~하는 데 익숙하다';
     if (second === 'made' && rest.join(' ') === 'up') return '지어내다, 꾸며지다';
     if (second === 'left' && rest.join(' ') === 'out') return '빠지다, 제외되다';
@@ -505,6 +511,7 @@ function grammarPhraseMeaning(key,nextWord) {
       ? passive.replace(/되다$|지다$|받다$/g,ending => ({되다:'되었다',지다:'졌다',받다:'받았다'})[ending])
       : passive;
   }
+  if (second === 'being') return '';
   const progressive = gerundMeanings.get(second);
   return progressive ? progressive.split(', ').map(gloss => gloss + ' 중이다').join(' / ') : '';
 }
