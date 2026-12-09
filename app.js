@@ -256,6 +256,8 @@ const fixedExpressions = [
   [/^(?:be|am|is|are|was|were|been) able to$/,'~할 수 있다'],
   [/^(?:be|am|is|are|was|were|been) going to$/,'~할 예정이다'],
   [/^used to$/,'예전에는 ~하곤 했다'],
+  [/^(?:be|am|is|are|was|were|been) supposed to$/,'~하기로 되어 있다'],
+  [/^(?:be|am|is|are|was|were|been) made up of$/,'~로 이루어져 있다'],
   [/^because of$/,'~ 때문에'],
   [/^in order to$/,'~하기 위해'],
   [/^as soon as$/,'~하자마자'],
@@ -295,6 +297,225 @@ const basicMeanings = new Map(Object.entries({
   when:'언제, ~할 때',why:'왜, ~하는 이유',how:'어떻게, ~하는 방법'
 }));
 
+const passiveMeanings = new Map([
+  ["cleaned","청소되다"],
+  ["made","만들어지다"],
+  ["used","사용되다"],
+  ["needed","필요하다"],
+  ["allowed","허용되다"],
+  ["called","불리다"],
+  ["seen","보이다"],
+  ["left","남겨지다"],
+  ["done","이루어지다"],
+  ["kept","유지되다"],
+  ["lost","사라지다, 잃게 되다"],
+  ["connected","연결되다"],
+  ["shared","공유되다"],
+  ["linked","연결되다"],
+  ["put","놓이다"],
+  ["asked","요청받다, 질문받다"],
+  ["described","묘사되다"],
+  ["treated","대우받다, 취급되다"],
+  ["accepted","받아들여지다"],
+  ["checked","확인되다"],
+  ["built","지어지다"],
+  ["measured","측정되다"],
+  ["repeated","반복되다"],
+  ["tested","검사되다"],
+  ["known","알려지다"],
+  ["expected","예상되다"],
+  ["caught","붙잡히다"],
+  ["taken","옮겨지다"],
+  ["told","듣게 되다, 전달받다"],
+  ["judged","판단되다"],
+  ["presented","제시되다"],
+  ["spoken","말해지다, 사용되다"],
+  ["carried","운반되다"],
+  ["removed","제거되다"],
+  ["set","정해지다, 놓이다"],
+  ["changed","바뀌다"],
+  ["shown","제시되다, 보이다"],
+  ["paid","지불되다, 보수를 받다"],
+  ["stored","보관되다"],
+  ["affected","영향을 받다"],
+  ["released","공개되다, 풀려나다"],
+  ["followed","뒤에 이어지다"],
+  ["chosen","선택되다"],
+  ["read","읽히다"],
+  ["written","쓰이다"],
+  ["recognized","인정되다"],
+  ["saved","저장되다, 구조되다"],
+  ["based","근거를 두다"],
+  ["studied","연구되다"],
+  ["compared","비교되다"],
+  ["noticed","눈에 띄다"],
+  ["arranged","배치되다"],
+  ["shaped","형성되다"],
+  ["cut","잘리다"],
+  ["fixed","고쳐지다"],
+  ["protected","보호되다"],
+  ["attached","붙다, 부착되다"],
+  ["named","이름이 붙다"],
+  ["remembered","기억되다"],
+  ["considered","~로 여겨지다"],
+  ["given","주어지다"],
+  ["heard","들리다"],
+  ["found","발견되다"],
+  ["sold","팔리다"],
+  ["taught","배우게 되다, 가르침을 받다"],
+  ["brought","가져와지다"],
+  ["broken","깨지다"],
+  ["sent","보내지다"],
+  ["filled","채워지다"],
+  ["covered","덮이다"],
+  ["opened","열리다"],
+  ["closed","닫히다"],
+  ["hidden","숨겨지다"],
+  ["decided","결정되다"],
+  ["included","포함되다"],
+  ["designed","설계되다"],
+  ["created","만들어지다"],
+  ["developed","개발되다"],
+  ["produced","생산되다"],
+  ["printed","인쇄되다"],
+  ["collected","수집되다"],
+  ["explained","설명되다"],
+  ["reported","보고되다"],
+  ["controlled","통제되다"],
+  ["selected","뽑히다"],
+  ["replaced","교체되다"],
+  ["moved","옮겨지다"],
+  ["forced","~하도록 강요받다"],
+  ["placed","놓이다"],
+  ["held","열리다, 붙들리다"]
+]);
+const gerundMeanings = new Map([
+  ["making","만드는"],
+  ["being","~인"],
+  ["giving","주는"],
+  ["looking","보는"],
+  ["using","사용하는"],
+  ["having","가지는"],
+  ["thinking","생각하는"],
+  ["knowing","아는"],
+  ["asking","묻는"],
+  ["deciding","결정하는"],
+  ["changing","바꾸는"],
+  ["learning","배우는"],
+  ["seeing","보는"],
+  ["keeping","유지하는"],
+  ["taking","가져가는"],
+  ["showing","보여 주는"],
+  ["speaking","말하는"],
+  ["doing","하는"],
+  ["saying","말하는"],
+  ["finding","찾는"],
+  ["choosing","고르는"],
+  ["getting","얻는"],
+  ["working","일하는"],
+  ["buying","사는"],
+  ["hearing","듣는"],
+  ["living","사는"],
+  ["trying","시도하는"],
+  ["waiting","기다리는"],
+  ["becoming","~이 되는"],
+  ["sharing","나누는"],
+  ["watching","보는"],
+  ["moving","움직이는"],
+  ["staying","머무는"],
+  ["drawing","그리는"],
+  ["treating","대하는"],
+  ["listening","듣는"],
+  ["helping","돕는"],
+  ["studying","공부하는"],
+  ["playing","노는, 연주하는"],
+  ["eating","먹는"],
+  ["meeting","만나는"],
+  ["putting","놓는"],
+  ["noticing","알아차리는"],
+  ["leaving","떠나는"],
+  ["feeling","느끼는"],
+  ["protecting","보호하는"],
+  ["spending","쓰는"],
+  ["acting","행동하는"],
+  ["going","가는"],
+  ["coming","오는"],
+  ["cleaning","청소하는"],
+  ["reading","읽는"],
+  ["writing","쓰는"],
+  ["running","달리는"],
+  ["walking","걷는"],
+  ["following","따라가는"],
+  ["carrying","옮기는"],
+  ["building","짓는"],
+  ["returning","돌아오는"],
+  ["starting","시작하는"],
+  ["ending","끝나는"],
+  ["missing","놓치는"],
+  ["remembering","기억하는"],
+  ["explaining","설명하는"],
+  ["believing","믿는"],
+  ["accepting","받아들이는"],
+  ["avoiding","피하는"],
+  ["practicing","연습하는"],
+  ["planning","계획하는"],
+  ["improving","개선하는"],
+  ["growing","자라는"],
+  ["holding","잡고 있는"],
+  ["joining","참여하는"],
+  ["checking","확인하는"],
+  ["paying","지불하는"],
+  ["testing","검사하는"],
+  ["repairing","수리하는"],
+  ["calling","부르는"],
+  ["wearing","입고 있는"],
+  ["falling","떨어지는"],
+  ["sleeping","자는"],
+  ["sitting","앉아 있는"],
+  ["standing","서 있는"],
+  ["talking","이야기하는"],
+  ["winning","이기는"],
+  ["losing","잃는"],
+  ["teaching","가르치는"],
+  ["selling","파는"]
+]);
+const beForms = /^(?:am|is|are|was|were|be|been|being)$/;
+const pastBeForms = /^(?:was|were)$/;
+const gerundPrepositions = /^(?:about|after|at|before|by|for|from|in|into|of|on|through|with|without)$/;
+const gerundVerbs = /^(?:enjoy(?:s|ed)?|avoid(?:s|ed)?|finish(?:es|ed)?|keep(?:s)?|kept|consider(?:s|ed)?|suggest(?:s|ed)?|practice(?:s|d)?|mind(?:s|ed)?|admit(?:s|ted)?|imagine(?:s|d)?)$/;
+
+function grammarPhraseMeaning(key,nextWord) {
+  const expression = fixedExpressions.find(([pattern]) => pattern.test(key));
+  if (expression) return expression[1];
+  const [first,second,...rest] = key.split(' ');
+  if (!beForms.test(first)) return '';
+  if (rest.length) {
+    if (second === 'used' && rest.join(' ') === 'to' && gerundMeanings.has(nextWord)) return '~하는 데 익숙하다';
+    if (second === 'made' && rest.join(' ') === 'up') return '지어내다, 꾸며지다';
+    if (second === 'left' && rest.join(' ') === 'out') return '빠지다, 제외되다';
+    if (second === 'based' && rest.join(' ') === 'on') return '~에 근거하다';
+    if (second === 'set' && rest.join(' ') === 'aside') return '따로 남겨지다';
+    if (second === 'put' && rest.join(' ') === 'together') return '합쳐지다, 조립되다';
+    if (second === 'put' && rest.join(' ') === 'into use') return '사용되기 시작하다';
+    return '';
+  }
+  const passive = passiveMeanings.get(second);
+  if (passive) {
+    return pastBeForms.test(first)
+      ? passive.replace(/되다$|지다$|받다$/g,ending => ({되다:'되었다',지다:'졌다',받다:'받았다'})[ending])
+      : passive;
+  }
+  const progressive = gerundMeanings.get(second);
+  return progressive ? progressive.split(', ').map(gloss => gloss + ' 중이다').join(' / ') : '';
+}
+
+function gerundMeaning(word,previousWord,wordBeforePrevious) {
+  const gerund = gerundMeanings.get(word);
+  const prepositionalTo = previousWord === 'to' && /^(?:forward|used|object|objects|objected|accustomed)$/i.test(wordBeforePrevious || '');
+  if (!gerund || !(prepositionalTo || gerundPrepositions.test(previousWord) || gerundVerbs.test(previousWord))) return '';
+  return gerund.split(', ').map(gloss => gloss + ' 것').join(' / ');
+}
+
 function vocabularyKey(text) {
   return text.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
 }
@@ -328,6 +549,9 @@ function vocabularyParts(text,local) {
   for (let index = 0; index < tokens.length;) {
     const start = tokens[index].index;
     if (start > offset) parts.push(text.slice(offset,start));
+    const previous = tokens[index - 1];
+    const previousWord = previous && /^\s+$/.test(text.slice(previous.index + previous[0].length,start))
+      ? vocabularyKey(previous[0]) : '';
     let count = 1;
     let entry;
     for (let size = Math.min(5,tokens.length - index); size > 1; size--) {
@@ -335,14 +559,25 @@ function vocabularyParts(text,local) {
       const literal = text.slice(start,last.index + last[0].length);
       if (!/^[A-Za-z'’\-\s]+$/.test(literal)) continue;
       const key = vocabularyKey(literal);
-      const fixed = fixedExpressions.find(([pattern]) => pattern.test(key));
-      const source = local.get(key);
-      if (!fixed && !source) continue;
-      entry = [literal,fixed?.[1] || source[1],source?.[2] ?? null];
+      const following = tokens[index + size];
+      const nextWord = following && /^\s+$/.test(text.slice(last.index + last[0].length,following.index))
+        ? vocabularyKey(following[0]) : '';
+      const meaning = grammarPhraseMeaning(key,nextWord);
+      const words = key.split(' ');
+      const nominal = size === 2 && gerundMeaning(words[1],words[0]);
+      const source = !nominal && local.get(key);
+      if (!meaning && !source) continue;
+      entry = [literal,meaning || source[1],source?.[2] ?? null];
       count = size;
       break;
     }
-    parts.push(entry || lookupWord(tokens[index][0],local));
+    const token = tokens[index][0];
+    const nominal = gerundMeaning(vocabularyKey(token),previousWord,tokens[index - 2]?.[0]);
+    if (!entry) {
+      entry = lookupWord(token,local);
+      if (nominal) entry[1] = nominal;
+    }
+    parts.push(entry);
     const last = tokens[index + count - 1];
     offset = last.index + last[0].length;
     index += count;
@@ -391,8 +626,9 @@ function details(title,...contents) {
   return box;
 }
 
-function chunks(sentence) {
-  const words = sentence.match(/\S+/g) || [];
+function chunks(sentence,vocabulary) {
+  const tokens = [...sentence.matchAll(/\S+/g)];
+  const words = tokens.map(token => token[0]);
   if (words.length < 5) return sentence;
   const terms = words.map(word => word.toLowerCase().replace(/^[("'“‘]+|[.,!?;:)"'”’]+$/g,''));
   const determiners = /^(?:a|an|the|this|that|these|those|my|your|his|her|its|our|their|some|any|each|every|another|both|no|such|many|much|few|several)$/;
@@ -404,6 +640,21 @@ function chunks(sentence) {
   const fixed = /\b(?:(?:am|is|are|was|were|be|been|being) about to|(?:i'm|he's|she's|it's|we're|you're|they're) about to|look(?:s|ed|ing)? forward to|(?:take|takes|took|taken|taking) care of|a lot of|a number of|at (?:all|first|last|least|once|the same time)|as (?:a result|long as|soon as|well as)|because of|both sides|by the way|each other|even (?:if|when|though)|for (?:example|instance)|in (?:addition to|front of|order to|spite of|fact)|instead of|kind of|more than|no longer|one another|out of|rather than|such as|used to|have to|has to|had to|going to|able to|according to|due to|look(?:s|ed|ing)? (?:at|for|after|up)|take(?:s|n)? (?:care of|part in|place)|pay(?:s|ing)? attention to)\b/g;
   const joined = terms.join(' ');
   const protectedBreaks = new Set();
+  let offset = 0;
+  let boundaryIndex = 1;
+  for (const part of vocabularyParts(sentence,vocabulary)) {
+    const end = offset + (typeof part === 'string' ? part.length : part[0].length);
+    while (boundaryIndex < tokens.length && tokens[boundaryIndex].index < end) {
+      if (typeof part !== 'string' && tokens[boundaryIndex].index > offset) protectedBreaks.add(boundaryIndex);
+      boundaryIndex++;
+    }
+    offset = end;
+  }
+  for (let index = 1; index < terms.length; index++) {
+    if (!/[,.;:!?]$/.test(words[index - 1]) && gerundMeaning(terms[index],terms[index - 1],terms[index - 2])) {
+      protectedBreaks.add(index);
+    }
+  }
   for (const match of joined.matchAll(fixed)) {
     const start = joined.slice(0,match.index).split(' ').length - 1;
     const size = match[0].split(' ').length;
@@ -415,7 +666,7 @@ function chunks(sentence) {
     const before = terms[index - 1];
     const after = terms[index];
     if (/[,:;]["”’)]*$/.test(words[index - 1])) return 8;
-    if (protectedBreaks.has(index)) return -24;
+    if (protectedBreaks.has(index)) return -Infinity;
     if (auxiliaries.test(before) || /^(?:not|never|very|quite|really|only|too|just|almost|especially|still|no)$/.test(before)) return -13;
     if (prepositions.test(before) || linkers.test(before)) return -13;
     if (determiners.test(before) && !(before === 'that' && (pronouns.test(after) || determiners.test(after)))) return -15;
@@ -498,7 +749,7 @@ function renderPassage(passage,key) {
     card.append(row);
     const split = element('p','chunk');
     split.lang = 'en';
-    vocabularyText(split,chunks(english),vocabulary);
+    vocabularyText(split,chunks(english,vocabulary),vocabulary);
     const grammar = grammarPoint(english);
     const interpretation = details('해석 보기',element('p','',korean));
     if (grammar) interpretation.append(element('p','hint',grammar));
