@@ -6,6 +6,8 @@ const keys = {
 };
 const skillNames = ['어휘','문장 이해','문맥'];
 const sets = new Map(readingIndex.map(set => [set.id,set]));
+const passages = readingIndex.flatMap(set => set.items.map(([number]) => set.id + '/' + number));
+const passageLabels = new Map(passages.map((key,index) => [key,'지문 ' + (index + 1)]));
 const loadedSets = new Map();
 window.readingSets = {};
 let books = read(keys.books,[{name:'기본 단어장',words:[]}]);
@@ -61,29 +63,6 @@ function options(id,values,pick) {
   if (values.some(([,value]) => String(value) === previous)) select.value = previous;
 }
 
-function grades(pick) {
-  options('grade',[['고2','2'],['고3','3']],pick && pick.grade);
-  years(pick);
-}
-
-function years(pick) {
-  const grade = byId('grade').value;
-  const list = readingIndex.filter(set => set.grade === grade).map(set => set.year);
-  options('year',[...new Set(list)].map(year => [year + '년',year]),pick && pick.year);
-  exams(pick);
-}
-
-function exams(pick) {
-  const list = readingIndex.filter(set => set.grade === byId('grade').value && set.year === byId('year').value);
-  options('exam',list.map(set => [set.label,set.id]),pick && pick.group);
-  passages(pick);
-}
-
-function passages(pick) {
-  const group = sets.get(byId('exam').value);
-  options('passage',group.items.map(item => [item[0] + '번',item[0]]),pick && pick.number);
-}
-
 function loadSet(id) {
   if (!loadedSets.has(id)) {
     const pending = new Promise((resolve,reject) => {
@@ -111,11 +90,7 @@ function loadSet(id) {
 function bookmark() {
   const mark = read(keys.resume,null);
   const button = byId('resume');
-  button.hidden = !mark || !sets.has(mark.group);
-  if (!button.hidden) {
-    const set = sets.get(mark.group);
-    button.textContent = '이어서 학습 · 고' + set.grade + ' ' + set.year + '년 ' + set.label + ' ' + mark.number + '번';
-  }
+  button.hidden = !mark || !passageLabels.has(mark.group + '/' + mark.number);
 }
 
 async function openPassage(remember = true) {
@@ -125,8 +100,8 @@ async function openPassage(remember = true) {
   closeWord();
   stopAudio();
   const version = ++loadVersion;
-  const group = byId('exam').value;
-  const number = Number(byId('passage').value);
+  const [group,selectedNumber] = byId('passage').value.split('/');
+  const number = Number(selectedNumber);
   const message = byId('loading');
   byId('reading').hidden = true;
   byId('retry').hidden = true;
@@ -280,8 +255,7 @@ function grammarPoint(sentence) {
 }
 
 function renderPassage(passage,key) {
-  const title = sets.get(byId('exam').value);
-  byId('readingTitle').textContent = title.year + '년 고' + title.grade + ' ' + title.label + ' ' + passage.number + '번';
+  byId('readingTitle').textContent = passageLabels.get(key);
   byId('fullText').textContent = passage.sentences.map(row => row[0]).join(' ');
   const sentenceWords = passage.sentences.map(() => []);
   passage.words.forEach(word => {
@@ -466,7 +440,7 @@ function renderDashboard() {
     if (current) latest.push(current);
     if (entry.done.length || entry.seconds || current) {
       const row = element('tr');
-      row.append(element('th','','고' + group.grade + ' ' + group.year + '년 ' + group.label + ' ' + number + '번'),
+      row.append(element('th','',passageLabels.get(group.id + '/' + number)),
         ...[entry.done.length + '/' + count,formatTime(entry.seconds),formatScore(entry.attempts[0]),formatScore(current),
           String(entry.attempts.length)].map(value => element('td','',value)));
       records.push(row);
@@ -516,16 +490,15 @@ function touchActivity(event) {
   }
 }
 
-byId('grade').onchange = () => { years(); openPassage(); };
-byId('year').onchange = () => { exams(); openPassage(); };
-byId('exam').onchange = () => { passages(); openPassage(); };
 byId('passage').onchange = () => openPassage();
 byId('retry').onclick = () => openPassage();
 byId('resume').onclick = () => {
   const mark = read(keys.resume,null);
   const group = mark && sets.get(mark.group);
   if (!group) return;
-  grades({...group,group:group.id,number:mark.number});
+  const key = group.id + '/' + mark.number;
+  if (!passageLabels.has(key)) return;
+  byId('passage').value = key;
   openPassage();
 };
 byId('levels').onclick = event => {
@@ -571,7 +544,12 @@ document.addEventListener('visibilitychange',() => { lastTick = performance.now(
 window.addEventListener('pagehide',captureTime);
 window.addEventListener('scroll',() => touchActivity(),{passive:true});
 setInterval(captureTime,5000);
-grades();
+for (const id of ['grade','year','exam']) byId(id).closest('div').remove();
+if (new URLSearchParams(location.search).has('embedded')) {
+  byId('study').querySelector('h1').hidden = true;
+  byId('levels').style.display = 'none';
+}
+options('passage',passages.map(key => [passageLabels.get(key),key]));
 renderBooks();
 bookmark();
 openPassage(false);
