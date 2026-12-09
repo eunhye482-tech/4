@@ -4,7 +4,7 @@ const keys = {
   progress:'reading4:progress',
   resume:'reading4:resume'
 };
-const skillNames = ['어휘','문장 이해','문맥'];
+const skillNames = ['주제 찾기','문장 의미 추론'];
 const sets = new Map(readingIndex.map(set => [set.id,set]));
 const passages = readingIndex.flatMap(set => set.items.map(([number]) => set.id + '/' + number));
 const passageLabels = new Map(passages.map((key,index) => [key,'지문 ' + (index + 1)]));
@@ -647,6 +647,22 @@ function chunks(sentence,vocabulary) {
   const fixed = /\b(?:(?:am|is|are|was|were|be|been|being) about to|(?:i'm|he's|she's|it's|we're|you're|they're) about to|look(?:s|ed|ing)? forward to|(?:take|takes|took|taken|taking) care of|a lot of|a number of|at (?:all|first|last|least|once|the same time)|as (?:a result|long as|soon as|well as)|because of|both sides|by the way|each other|even (?:if|when|though)|for (?:example|instance)|in (?:addition to|front of|order to|spite of|fact)|instead of|kind of|more than|no longer|one another|out of|rather than|such as|used to|have to|has to|had to|going to|able to|according to|due to|look(?:s|ed|ing)? (?:at|for|after|up)|take(?:s|n)? (?:care of|part in|place)|pay(?:s|ing)? attention to)\b/g;
   const joined = terms.join(' ');
   const protectedBreaks = new Set();
+  const complementEnds = new Set();
+  const nounModifiers = /^(?:additional|basic|better|certain|close|common|different|distant|early|economic|entire|final|first|former|fresh|full|general|good|great|high|human|important|large|last|later|likely|local|long|low|main|major|modern|natural|new|next|old|ordinary|original|other|own|particular|personal|previous|possible|present|private|public|real|recent|regular|right|same|short|similar|single|small|social|special|strong|whole|young)$/;
+  const degreeWords = /^(?:almost|especially|fairly|highly|particularly|quite|rather|really|so|too|very)$/;
+  const nounQuantifiers = /^(?:all|both|each|every|few|many|much|several|one|two|three|four|five)$/;
+  const articles = /^(?:a|an|the)$/;
+  const noNounAfter = /^(?:and|or|but|than|then|there|here|not)$/;
+  const nounStarts = word => determiners.test(word) || nounQuantifiers.test(word);
+  const phrasalVerbs = [
+    [/^(?:point|points|pointed|pointing|stand|stands|stood|standing|leave|leaves|left|leaving|find|finds|found|finding|work|works|worked|working|figure|figures|figured|figuring)$/,'out'],
+    [/^(?:take|takes|took|taken|taking|bring|brings|brought|bringing|put|puts|putting)$/,'in'],
+    [/^(?:take|takes|took|taken|taking)$/,'place'],
+    [/^(?:take|takes|took|taken|taking)$/,'on'],
+    [/^(?:pick|picks|picked|picking|give|gives|gave|given|giving|look|looks|looked|looking|set|sets|setting)$/,'up'],
+    [/^(?:depend|depends|depended|depending|rely|relies|relied|relying|focus|focuses|focused|focusing|concentrate|concentrates|concentrated|concentrating)$/,'on'],
+    [/^(?:belong|belongs|belonged|belonging|refer|refers|referred|referring|respond|responds|responded|responding|listen|listens|listened|listening)$/,'to']
+  ];
   let offset = 0;
   let boundaryIndex = 1;
   for (const part of vocabularyParts(sentence,vocabulary)) {
@@ -668,12 +684,53 @@ function chunks(sentence,vocabulary) {
     for (let index = start + 1; index < start + size; index++) protectedBreaks.add(index);
   }
 
+  for (let index = 1; index < terms.length; index++) {
+    const before = terms[index - 1];
+    const after = terms[index];
+    if (/[,.;:!?]["”’)]*$/.test(words[index - 1])) continue;
+    const next = terms[index + 1];
+    const punctuation = /^[—–-]$/.test(words[index]);
+    if (punctuation) continue;
+    const nounCandidate = !linkers.test(after) && !prepositions.test(after) && !auxiliaries.test(after)
+      && !noNounAfter.test(after) && !pronouns.test(after);
+    const startsNoun = articles.test(before) || /^(?:my|your|his|her|its|our|their|every|another|each)$/i.test(before);
+    const modifierContinuing = (nounModifiers.test(before) || nounQuantifiers.test(before))
+      && (nounStarts(terms[index - 2]) || nounModifiers.test(terms[index - 2]) || prepositions.test(terms[index - 2]));
+    const modifierStartsNoun = nounModifiers.test(before) && (nounModifiers.test(after) || /(?:ness|tion|ment|ship|ity|ance|ence|ists|ers|ures|ions|gies)$/.test(after));
+    const prepHasObject = prepositions.test(before) && (pronouns.test(after) || nounStarts(after)
+      || /^(?:me|him|her|us|them|whom|what|which|whether|how|where|when|who)$/.test(after))
+      && !auxiliaries.test(after);
+    const clauseStarts = /^(?:that|whether|who|which)$/.test(before)
+      && (pronouns.test(after) || nounStarts(after) || /^(?:there|people|someone)$/i.test(after) || auxiliaries.test(after));
+    const ambiguousNoun = /^(?:change|changes|care|form|forms|meaning|meanings|meeting|meetings|point|points|record|records|role|roles|work|works)$/;
+    const pronounIsSubject = /^(?:i|you|he|she|we|they|it)$/.test(before)
+      && (auxiliaries.test(after) || verbs.test(after)) && index > 1
+      && !prepositions.test(terms[index - 2]) && !/[,.;:!?]["”’)]*$/.test(words[index - 2]);
+    if ((startsNoun && nounCandidate) || (modifierContinuing && nounCandidate
+        && (!verbs.test(after) || (nounModifiers.test(before) && ambiguousNoun.test(after))))
+      || (modifierStartsNoun && nounCandidate) || (degreeWords.test(before) && nounCandidate)
+      || (/^(?:all|both|half)$/.test(before) && determiners.test(after))
+      || pronounIsSubject || prepHasObject || clauseStarts || phrasalVerbs.some(([verb,particle]) => particle === after && verb.test(before))
+      || (/^(?:often|also|usually|sometimes|never|always|still|already|just)$/.test(before)
+        && (auxiliaries.test(after) || verbs.test(after)) && !nounStarts(next))) protectedBreaks.add(index);
+  }
+  for (let index = 1; index < terms.length; index++) {
+    if (terms[index] !== 'with' || !/^(?:deal|deals|dealt|dealing)$/.test(terms[index - 1])) continue;
+    if (!/\w$/.test(words[index - 1])) continue;
+    protectedBreaks.add(index);
+    if (/^(?:it|him|her|us|them|me|you|this|that)$/.test(terms[index + 1])) {
+      protectedBreaks.add(index + 1);
+      complementEnds.add(index + 2);
+    }
+  }
+
   function boundary(index) {
     if (index === words.length) return 0;
     const before = terms[index - 1];
     const after = terms[index];
     if (/[,:;]["”’)]*$/.test(words[index - 1])) return 8;
     if (protectedBreaks.has(index)) return -Infinity;
+    if (complementEnds.has(index) && auxiliaries.test(after)) return 10;
     if (auxiliaries.test(before) || /^(?:not|never|very|quite|really|only|too|just|almost|especially|still|no)$/.test(before)) return -13;
     if (prepositions.test(before) || linkers.test(before)) return -13;
     if (determiners.test(before) && !(before === 'that' && (pronouns.test(after) || determiners.test(after)))) return -15;
@@ -683,7 +740,7 @@ function chunks(sentence,vocabulary) {
     if (after === 'that' && (determiners.test(terms[index + 1]) || pronouns.test(terms[index + 1]) || /ing$/.test(terms[index + 1] || ''))) return 7;
     if (linkers.test(after)) return 7;
     if (prepositions.test(after)) {
-      if (after === 'of') return -8;
+      if (after === 'of') return -13;
       if (after === 'to' && (auxiliaries.test(before) || /^(?:want|wants|wanted|need|needs|needed|try|tries|tried|seem|seems|seemed|begin|begins|began|start|starts|started)$/.test(before))) return -9;
       return 6;
     }
@@ -702,11 +759,11 @@ function chunks(sentence,vocabulary) {
   scores[0] = 0;
   for (let end = 1; end <= words.length; end++) {
     const breakScore = boundary(end);
-    for (let start = Math.max(0,end - 11); start < end; start++) {
+    for (let start = Math.max(0,end - 18); start < end; start++) {
       const length = end - start;
       if (words.slice(start,end - 1).some((word,offset) =>
         /[;:]$/.test(word) || (/,["”’)]*$/.test(word) && pronouns.test(terms[start + offset + 1])))) continue;
-      const lengthScore = [0,-12,-1,2,2,0,-3,-7,-12,-18,-25,-33][length];
+      const lengthScore = [0,-12,-1,2,2,0,-3,-7,-12,-18,-25,-33][length] ?? -33 - (length - 11) * 10;
       const score = scores[start] + lengthScore + breakScore - (start ? 2 : 0);
       if (score > scores[end]) {
         scores[end] = score;
@@ -717,6 +774,7 @@ function chunks(sentence,vocabulary) {
 
   const phrases = [];
   for (let end = words.length; end > 0; end = previous[end]) {
+    if (!Number.isFinite(scores[end])) return sentence;
     phrases.unshift(words.slice(previous[end],end).join(' '));
   }
   return phrases.join(' / ');
@@ -767,53 +825,543 @@ function renderPassage(passage,key) {
   renderWritten(passage,key);
 }
 
-function questionsFor(passage) {
-  const [term,meaning] = passage.words[0];
-  const meanings = [...new Set(passage.words.map(row => row[1]))].filter(text => text !== meaning);
-  const translations = [...new Set(passage.sentences.map(row => row[1]))];
-  const sentence = passage.sentences[1];
-  const alternatives = translations.filter(text => text !== sentence[1]);
-  const cloze = passage.sentences.find(row => row[0].split(' ').some(word => /^\w{6,}$/.test(word))) || passage.sentences[0];
-  const target = cloze[0].split(' ').find(word => /^\w{6,}$/.test(word)) || cloze[0].split(' ')[0];
-  const choices = [...new Set(passage.words.map(row => row[0]))].filter(word => word.toLowerCase() !== target.toLowerCase()).reverse();
-  return [
-    [term + '의 뜻은?',meaning,...meanings.slice(0,2)],
-    ['다음 문장의 뜻으로 알맞은 것은? ' + sentence[0],sentence[1],...alternatives.slice(0,2)],
-    ['해석을 보고 빈칸을 채우세요. ' + cloze[1] + ' · ' + cloze[0].replace(target,'_____'),target,...choices.slice(0,2)]
-  ];
+const authoredReadingQuestions = new Map([
+  ['2023-2-03/20',[
+    {
+      choices:[
+        '같은 일이라도 받아들이는 태도와 접근 방식을 바꾸면 더 수월하게 해낼 수 있다.',
+        '친구와 일을 나눌 때는 각자에게 돌아가는 일의 양을 같게 하는 것이 중요하다.',
+        '하기 싫은 일은 감정이 가라앉을 때까지 미뤄 두는 편이 효과적이다.',
+        '작은 일도 어렵게 느껴지는 이유는 주로 필요한 기술이나 경험이 부족하기 때문이다.',
+        '갈등을 줄이려면 서로의 기분을 이야기하기 전에 일의 순서를 먼저 정해야 한다.'
+      ],
+      explanation:'일의 양은 거의 변하지 않아도 감정을 인정하고 접근 방식을 바꾸면 일이 수월해질 수 있다는 점이 사례 전체를 관통해요.'
+    },
+    {
+      quote:'The work has changed very little, but the way the student deals with it has changed.',
+      choices:[
+        '일의 양이 비슷해도 학생의 태도와 해결 방법이 달라지면 결과도 달라질 수 있다.',
+        '학생이 느끼는 어려움은 교실 청소의 범위를 줄였기 때문에 사라진다.',
+        '학생이 일을 대하는 방식의 변화는 청소가 끝난 뒤에야 의미가 생긴다.',
+        '청소 순서를 바꾸는 것보다 감정을 숨기고 맡은 일을 해내는 것이 중요하다.',
+        '같은 작업을 반복해 기술이 익숙해지면 친구와의 협력이 필요 없어질 수 있다.'
+      ],
+      explanation:'앞에서 학생은 감정을 인정하고 청소 순서와 협력 방식을 바꿔요. 대비되는 것은 일의 크기와 학생의 접근 방식이에요.'
+    }
+  ]],
+  ['2023-2-03/21',[
+    {
+      choices:[
+        '자원이 부족할 때 가장 시급한 곳부터 개선하면 실질적인 변화와 다음 단계의 근거를 마련할 수 있다.',
+        '공공사업은 모든 학교에 동일한 기준을 적용할 재원이 확보된 뒤 시작해야 한다.',
+        '공공사업의 성패는 첫 계획을 얼마나 충실하게 실행했는지로 판단해야 한다.',
+        '마을이 깨끗한 식수를 제공하려면 수도관 교체보다 유지비 절감이 먼저다.',
+        '학부모의 의견이 나뉘는 사업에서는 자금 문제보다 의견 합의가 더 중요하다.'
+      ],
+      explanation:'두 학교부터 고치는 사례는 한정된 자원으로 우선순위를 정하고, 초기 결과를 후속 개선에 활용하는 방법을 보여 줘요.'
+    },
+    {
+      quote:'It can use what it learns from the first repairs to plan the next ones.',
+      choices:[
+        '먼저 진행한 수리의 경험과 결과를 바탕으로 이후 학교의 수리를 더 잘 계획할 수 있다.',
+        '처음 두 학교의 수도관 교체가 성공하면 나머지 학교에는 추가 점검이 필요 없다.',
+        '같은 방법으로 수리하려면 첫 두 학교에 쓴 예산부터 다시 확보해야 한다.',
+        '먼저 수리한 학교와 나머지 학교의 배관 상태가 같다는 점을 확인해야 한다.',
+        '첫 수리의 효과는 이후 학교에도 같은 일정과 비용을 적용할 수 있음을 보여 준다.'
+      ],
+      explanation:'첫 단계는 문제를 일부 해결하는 동시에 다음 단계에서 쓸 정보를 제공해요.'
+    }
+  ]],
+  ['2023-2-03/22',[
+    {
+      choices:[
+        "환경과 수요가 바뀌면 과거에 성공했던 방식을 쓰더라도 새 기술과 방법을 배워야 한다.",
+        "품질이 좋은 제품을 꾸준히 만들면 고객의 요구가 바뀌어도 경쟁력을 지킬 수 있다.",
+        "새 도구를 도입할 때는 기존 업무 방식 전체를 한꺼번에 바꾸는 것이 가장 효과적이다.",
+        "직장에서 컴퓨터를 잘 쓰려면 먼저 여러 프로그램을 동시에 배워야 한다.",
+        "고객의 새로운 요구를 파악하려면 경쟁 업체의 제품을 그대로 따라 만드는 것이 중요하다."
+      ],
+      explanation:"환경과 수요가 바뀌면 과거에 성공했던 방식을 쓰더라도 새 기술과 방법을 배워야 한다."
+    },
+    {
+      quote:"Even customers who liked those bags may begin to buy elsewhere.",
+      choices:[
+        "기존 제품을 좋아하던 고객도 새로 생긴 필요를 충족해 주는 제품으로 옮겨 갈 수 있다.",
+        "기존 고객은 성능보다 낮은 가격을 우선하기 때문에 다른 가게를 찾을 것이다.",
+        "학생들이 컴퓨터를 들고 다니기 시작하면 가방을 구매하는 고객 자체가 줄어들 것이다.",
+        "가방 디자인을 바꾸지 않아도 충성 고객은 많아지고 신규 고객만 다른 가게로 갈 것이다.",
+        "오래된 가방은 학생들의 새 요구와 무관하게 품질이 떨어져 인기를 잃을 것이다."
+      ],
+      explanation:"기존 제품을 좋아하던 고객도 새로 생긴 필요를 충족해 주는 제품으로 옮겨 갈 수 있다."
+    }
+  ]],
+  ['2023-2-03/23',[
+    {
+      choices:[
+        "과일과 건강의 관계는 섭취량과 전체 식단을 함께 보아야 하며, 연구에서 보인 관련성을 곧바로 원인으로 해석할 수 없다.",
+        "뇌 건강에는 개인의 생활 습관보다 과일 섭취량이 더 큰 영향을 준다.",
+        "여러 연구에서 비슷한 결과가 나왔으므로 누구에게나 동일한 과일 섭취 기준을 적용할 수 있다.",
+        "과일의 건강상 이점은 주로 뇌의 기억 기능을 강화하는 데 있다.",
+        "과일의 종류가 달라도 하루에 먹는 양이 같으면 식단 전체의 효과는 비슷하다."
+      ],
+      explanation:"과일과 건강의 관계는 섭취량과 전체 식단을 함께 보아야 하며, 연구에서 보인 관련성을 곧바로 원인으로 해석할 수 없다."
+    },
+    {
+      quote:"The results do not tell us what happens if one person changes what they eat.",
+      choices:[
+        "집단에서 관찰된 관계만으로는 개인이 식단을 바꿨을 때 어떤 변화가 일어날지 단정할 수 없다.",
+        "연구 결과가 다른 연령대에 적용되지는 않지만 참가자의 식단 효과는 확실히 입증됐다.",
+        "한 사람의 식단을 분석하려면 섭취량보다 뇌 구조부터 비교해야 한다.",
+        "개인의 과일 섭취량을 바꾸면 연구에서 관찰된 관계와 반대 결과가 반드시 나온다.",
+        "다른 생활 습관을 함께 살펴보아도 식단 변화의 효과를 연구할 수는 없다."
+      ],
+      explanation:"집단에서 관찰된 관계만으로는 개인이 식단을 바꿨을 때 어떤 변화가 일어날지 단정할 수 없다."
+    }
+  ]],
+  ['2023-2-03/24',[
+    {
+      choices:[
+        "성공 뒤에 받는 주목은 동기가 될 수 있지만, 기대에 얽매이면 실수에서 배우고 성장하기 어려워진다.",
+        "경기 성적을 높이려면 팬들이 선수의 선택을 평가하도록 장려해야 한다.",
+        "초보 선수는 실수를 하기 쉽기 때문에 새로운 동작의 연습을 성공 이후로 미루는 편이 좋다.",
+        "유명해진 선수에게 중요한 것은 자신의 약점을 드러내지 않으면서 좋은 본보기가 되는 것이다.",
+        "관중의 평가를 듣지 않고 코치의 지시만 따르는 것이 성장하는 가장 확실한 방법이다."
+      ],
+      explanation:"성공 뒤에 받는 주목은 동기가 될 수 있지만, 기대에 얽매이면 실수에서 배우고 성장하기 어려워진다."
+    },
+    {
+      quote:"The same attention that comes with winning can then make it harder to improve.",
+      choices:[
+        "승리 뒤의 관심이 실수에 대한 부담으로 바뀌면 선수는 성장에 필요한 시도를 피하게 될 수 있다.",
+        "좋은 성적을 얻은 선수는 기술이 이미 완성되어 연습을 통해 발전하기 어렵다.",
+        "관중은 선수의 실수가 많아질수록 그 선수에게 관심을 더 많이 보인다.",
+        "선수가 발전하기 어려운 주된 이유는 팬의 관심으로 훈련 시간이 줄기 때문이다.",
+        "코치와 솔직하게 대화하면 모든 팬이 자신의 기대를 바꾸게 된다는 뜻이다."
+      ],
+      explanation:"승리 뒤의 관심이 실수에 대한 부담으로 바뀌면 선수는 성장에 필요한 시도를 피하게 될 수 있다."
+    }
+  ]],
+  ['2023-2-03/29',[
+    {
+      choices:[
+        "예측하기 어려운 징후는 주의를 끌어 행동을 준비하게 하며, 원인을 알게 되면 그 반응은 달라진다.",
+        "낯선 사물을 피하는 능력은 오늘날보다 오래전 사람의 생존에만 중요했다.",
+        "위험한 상황에 대비하는 가장 효과적인 방법은 경험을 떠올리기보다 즉시 행동하는 것이다.",
+        "사람이 소리에 긴장하는 이유는 소리가 난 공간을 이전부터 위험하다고 여겼기 때문이다.",
+        "익숙한 물건도 사람의 집중력을 높이지만 청각 자극의 영향이 더 오래간다."
+      ],
+      explanation:"예측하기 어려운 징후는 주의를 끌어 행동을 준비하게 하며, 원인을 알게 되면 그 반응은 달라진다."
+    },
+    {
+      quote:"Once a person sees the book on the floor, the room feels ordinary again.",
+      choices:[
+        "불안을 일으킨 소리의 원인을 확인하면 경계할 필요가 줄어든다는 뜻이다.",
+        "책이 바닥에 놓여 있으면 나중에 비슷한 소리가 나도 사람은 그 원인을 조사하지 않는다.",
+        "예상하지 못한 소리에 긴장한 경험 때문에 그 방은 이후에도 위험한 장소로 기억된다.",
+        "소리를 듣고 방을 둘러보는 행동은 위험 여부를 파악하기에 도움이 되지 않는다는 뜻이다.",
+        "익숙한 물건을 보기만 하면 소리의 원인을 모르더라도 경계심은 언제나 사라진다."
+      ],
+      explanation:"불안을 일으킨 소리의 원인을 확인하면 경계할 필요가 줄어든다는 뜻이다."
+    }
+  ]],
+  ['2023-2-03/30',[
+    {
+      choices:[
+        "예측에 서로 다른 정보를 쓰는 사람과 통계 모형의 판단을 합치면 한쪽이 놓친 부분을 보완할 수 있다.",
+        "정보가 꾸준히 쌓이면 판매 기록만으로 매장의 수요를 정확히 예측할 수 있다.",
+        "주변 가게가 문을 닫을 때는 컴퓨터 예측 대신 관리자 의견만 따라야 한다.",
+        "매장 관리자가 수요를 예측할 때는 예상 고객 수를 실제보다 높게 잡는 편이 좋다.",
+        "지난 판매량과 관계없이 평균 주문량을 정해 두면 불확실성을 줄일 수 있다."
+      ],
+      explanation:"예측에 서로 다른 정보를 쓰는 사람과 통계 모형의 판단을 합치면 한쪽이 놓친 부분을 보완할 수 있다."
+    },
+    {
+      quote:"Each had information the other might miss.",
+      choices:[
+        "통계 모형은 판매 기록을, 관리자는 인근 가게의 휴업 같은 새 사정을 반영하므로 두 판단이 서로를 보완할 수 있다.",
+        "모형과 관리자가 서로 다른 판매 기록을 사용하므로 같아질 때까지 기록을 조정해야 한다.",
+        "모형과 관리자의 정보는 같은 내용이라 두 예측을 합쳐도 새로운 점이 없다.",
+        "관리자는 과거 판매 자료를 읽을 수 없어서 통계 모형의 주문량을 그대로 따라야 한다.",
+        "관리자가 아는 지역 사정은 정량화할 수 없으므로 수요 예측에서 빼야 한다."
+      ],
+      explanation:"통계 모형은 판매 기록을, 관리자는 인근 가게의 휴업 같은 새 사정을 반영하므로 두 판단이 서로를 보완할 수 있다."
+    }
+  ]],
+  ['2023-2-03/31',[
+    {
+      choices:[
+        "아이들이 스스로 놀이를 만들고 해 보면서 협의하고 선택하며 그 결과를 배운다.",
+        "놀이 규칙을 일정하게 유지하려면 어른이 먼저 정해 주는 편이 좋다.",
+        "아이들이 놀이에서 독립성을 키우려면 다른 아이들과 합의하기보다 각자 선택해야 한다.",
+        "친구와 함께하는 활동보다 혼자 신체적 도전을 해 보는 일이 용기를 키우는 데 더 효과적이다.",
+        "아이들이 규칙을 쉽게 따르도록 하려면 모든 상황에 대한 규칙을 미리 만들어 두어야 한다."
+      ],
+      explanation:"아이들이 스스로 놀이를 만들고 해 보면서 협의하고 선택하며 그 결과를 배운다."
+    },
+    {
+      quote:"Adults can talk about rules or tell children to be brave, but a game gives children a chance to practice making choices for themselves.",
+      choices:[
+        "놀이는 아이들이 실제 상황에서 결정을 내리고 그 결과를 경험할 기회를 준다.",
+        "놀이를 하는 동안에는 어른에게 배운 선택 방법을 그대로 따라야 한다.",
+        "자기 선택을 연습하려면 함께 정한 규칙이나 다른 아이의 의견은 고려하지 않아도 된다.",
+        "놀이를 통해 배우는 주된 능력은 어른의 지시대로 행동하는 것이다.",
+        "아이들은 자신의 결정이 어떤 결과를 가져오는지보다 게임에서 이기는 방법을 배운다."
+      ],
+      explanation:"놀이는 아이들이 실제 상황에서 결정을 내리고 그 결과를 경험할 기회를 준다."
+    }
+  ]],
+  ['2023-2-03/32',[
+    {
+      choices:[
+        "장부상 매출이 늘어도 실제 현금 유입이나 이익이 늘었는지 따로 살펴야 한다.",
+        "광고 공간을 교환하면 별도 계약 없이도 현금 지출과 광고 비용을 함께 줄일 수 있다.",
+        "기업의 실적을 비교할 때는 이익보다 광고 매출 규모가 더 정확한 기준이 된다.",
+        "광고 교환의 가치는 거래 당사자가 정하므로 재무 실적에 일관되게 반영하기 쉽다.",
+        "현금으로 거래하지 않더라도 광고를 많이 하면 기업이 납부해야 할 비용은 감소한다."
+      ],
+      explanation:"장부상 매출이 늘어도 실제 현금 유입이나 이익이 늘었는지 따로 살펴야 한다."
+    },
+    {
+      quote:"If a bill comes due the next day, the company still needs real money to pay it.",
+      choices:[
+        "장부에 기록된 광고 매출이 실제로 지불에 쓸 수 있는 돈을 뜻하지는 않는다.",
+        "광고 교환은 현금 거래보다 지불 기한을 쉽게 조정할 수 있다는 뜻이다.",
+        "매출이 보고된 날과 청구서의 기한이 달라서 회계가 틀렸다는 뜻이다.",
+        "기업이 광고 공간의 가격을 정확히 정하면 청구서에 필요한 현금도 확보된다는 뜻이다.",
+        "청구서를 지불할 수 있는지는 장부상 이익보다 기업의 광고 규모에서 드러난다는 뜻이다."
+      ],
+      explanation:"장부에 기록된 광고 매출이 실제로 지불에 쓸 수 있는 돈을 뜻하지는 않는다."
+    }
+  ]],
+  ['2023-2-03/33',[
+    {
+      choices:[
+        "여러 사람이 공유하는 놀이 규칙이나 이야기는 서로 모르는 사람도 참여하고 관계를 맺을 수 있게 한다.",
+        "놀이를 오래 즐기려면 참여하는 사람들의 수를 작게 유지해야 한다.",
+        "서로 잘 아는 사람만 규칙을 쉽게 익힐 수 있어 새 참여자를 받기 어렵다.",
+        "온라인 세계가 오래 지속되려면 현실의 놀이와 다른 규칙을 사용해야 한다.",
+        "새로운 지역에서는 기존 집단의 규칙을 바꾸는 것이 낯선 사람을 받아들이는 가장 좋은 방법이다."
+      ],
+      explanation:"여러 사람이 공유하는 놀이 규칙이나 이야기는 서로 모르는 사람도 참여하고 관계를 맺을 수 있게 한다."
+    },
+    {
+      quote:"The rules give people a way to take part before they know one another well.",
+      choices:[
+        "공유된 규칙이 있으면 친분이 없어도 어떻게 참여할지 알 수 있어 관계를 맺기 쉬워진다.",
+        "규칙을 미리 아는 사람들끼리만 어울리므로 새로운 친분이 생기기 어렵다.",
+        "낯선 사람이 참여하려면 이미 친한 사람이 만든 별도 규칙부터 배워야 한다.",
+        "같은 규칙을 배우는 데 시간이 걸리기 때문에 먼저 친분을 쌓아야 참여할 수 있다.",
+        "처음 만난 사람끼리 즐기는 놀이에서는 규칙보다 서로의 배경지식이 더 중요하다."
+      ],
+      explanation:"공유된 규칙이 있으면 친분이 없어도 어떻게 참여할지 알 수 있어 관계를 맺기 쉬워진다."
+    }
+  ]]
+]);
+
+const inferencePatterns = [
+  {
+    pattern:/\b(?:even if|even when|although|even though|despite)\b/i,
+    choices:[
+      '앞에 나온 조건이나 어려움이 있어도, 함께 언급한 결과가 가능하다는 점을 보여 준다.',
+      '앞에 나온 조건이 해결되어야만, 함께 언급한 결과가 가능하다는 점을 보여 준다.',
+      '함께 언급한 결과가 앞에 나온 조건을 생기게 했다는 인과관계를 보여 준다.',
+      '앞에 나온 조건에서만 그 결과가 나타나며, 다른 경우에는 적용하기 어렵다는 점을 보여 준다.',
+      '앞에 나온 조건을 선택하는 일이 그 결과보다 중요하다는 판단을 보여 준다.'
+    ],
+    explanation:'양보 표현을 기준으로 앞뒤를 연결해 보세요. 문장은 조건이나 어려움이 있더라도 함께 제시한 가능성이 사라지지 않는다는 뜻이에요.'
+  },
+  {
+    pattern:/\b(?:instead of|rather than)\b/i,
+    choices:[
+      '두 방식 중 글이 더 중요하게 보는 대안이나 기준에 주목하게 한다.',
+      '두 방식의 차이보다 둘을 반드시 함께 적용해야 한다는 점을 강조한다.',
+      '두 방식을 사용하는 순서를 먼저 정해야 같은 결과를 얻을 수 있다는 뜻이다.',
+      '어느 방식을 선택하는가는 결과와 관계가 없다는 뜻이다.',
+      '앞서 제시된 두 가지 방식 모두 지금 상황에서는 실천하기 어렵다는 뜻이다.'
+    ],
+    explanation:'instead of와 rather than은 대비되는 두 대상을 놓고, 어느 쪽에 주목하거나 어느 방법을 택해야 하는지 보여 줘요.'
+  },
+  {
+    pattern:/,\s*(?:but|yet)\s+/i,
+    choices:[
+      '앞부분만 보면 놓치기 쉬운 다른 측면이 있으며, 뒤에 나온 사실도 고려해야 한다는 뜻이다.',
+      '뒷부분은 앞부분에서 말한 사실의 직접적인 원인을 설명한다는 뜻이다.',
+      '뒷부분은 앞부분과 같은 판단을 구체적인 사례로 반복한다는 뜻이다.',
+      '두 사건 사이의 차이는 시간 순서뿐이며, 두 부분의 판단은 똑같다는 뜻이다.',
+      '앞에 나온 사실의 적용 범위가 뒤에 나온 상황으로만 한정된다는 뜻이다.'
+    ],
+    explanation:'but이나 yet 뒤에서는 앞부분에서 생긴 예상과 다른 측면을 제시해요. 두 내용이 어떻게 다르게 읽히는지 살펴보세요.'
+  },
+  {
+    pattern:/^If\b.+,\s*.+/i,
+    choices:[
+      '특정한 조건이 갖춰지면 그에 맞는 결과나 대응이 가능하다는 뜻이다.',
+      '그 결과가 먼저 일어나면 문장 처음에 나온 조건이 생긴다는 뜻이다.',
+      '문장 처음의 조건이 달라져도 그 결과는 똑같이 나타난다는 뜻이다.',
+      '문장 처음의 조건이 이미 충족되었고, 그 결과도 발생했다는 뜻이다.',
+      '문장 처음에 나온 조건과 그 결과는 서로 독립된 두 사례라는 뜻이다.'
+    ],
+    explanation:'if절의 조건과 주절의 결과를 구별하세요. 글은 조건이 충족될 때 어떤 일이 가능하거나 예상되는지를 보여 줘요.'
+  },
+  {
+    pattern:/\bbecause\s+(?!of\b)/i,
+    choices:[
+      '문장 안의 한 사실은 다른 사실이나 반응이 나타나는 이유를 설명해 준다.',
+      '설명된 반응이 먼저 일어나야 문장 속 원인이 만들어진다는 뜻이다.',
+      '두 사실이 시간상 연달아 나타나지만 이유와 결과의 관계는 아니라는 뜻이다.',
+      '앞서 제시한 사례의 결과가 다른 경우에도 무조건 같다는 뜻이다.',
+      '두 사실 중 어느 하나만 선택해도 같은 결과가 난다는 뜻이다.'
+    ],
+    explanation:'because가 이끄는 부분은 나머지 내용이 나타나는 까닭이에요. 원인과 결과를 바꾸어 읽으면 의미가 달라져요.'
+  },
+  {
+    pattern:/\b(?:for example|for instance)\b/i,
+    choices:[
+      '글에서 제시한 생각을 구체적인 경우에 적용하면 어떻게 나타나는지 보여 준다.',
+      '앞에 제시한 생각에 맞지 않는 반례를 들어 주장을 뒤집는다.',
+      '이 사례에서만 앞의 생각이 성립하고 다른 경우에는 적용되지 않음을 보여 준다.',
+      '이 사례가 다른 모든 사례보다 자주 일어난다는 빈도를 비교한다.',
+      '앞에 나온 주장과 별개의 문제를 새로 제기하고 그쪽으로 주제를 바꾼다.'
+    ],
+    explanation:'이 문장은 글의 생각을 구체적인 사례에 연결해요. 한 사례가 등장한다고 해서 글의 전체 적용 범위가 그 사례로 한정되지는 않아요.'
+  },
+  {
+    pattern:/\b(?:more|less|fewer|better|worse|easier|harder)\b[^.!?]{0,50}\bthan\b/i,
+    choices:[
+      '어떤 기준에서 두 대상이나 상황이 차이를 보이는지 주목하게 한다.',
+      '한 대상이 문장에 제시된 기준 이외의 모든 기준에서도 앞선다는 뜻이다.',
+      '두 대상이 서로 달라 보이지만, 문장에 나온 기준에서는 차이가 없다는 뜻이다.',
+      '뒤에 언급된 대상이 앞에 언급된 대상을 직접 변화시켰다는 뜻이다.',
+      '두 상황 중 하나는 실제 사례이고 다른 하나는 사실과 무관한 예외라는 뜻이다.'
+    ],
+    explanation:'비교 표현은 문장에 나온 특정 기준에서의 차이를 말해요. 그 차이를 모든 속성이나 인과관계로 확대할 수는 없어요.'
+  }
+];
+
+function topicText(sentence) {
+  return sentence.trim()
+    .replace(/^(?:이 |위 )?(?:글(?:에서는|에서|은)|지문(?:에서는|에서|은)|본문(?:에서는|에서|은)|구절(?:에서는|에서|은))\s+/,'')
+    .replace(/^(?:필자|저자|글쓴이|작가|저술가)는\s+/,'')
+    .replace(/^(?:그러나|하지만|따라서|결국|또한|예를 들어|예컨대)[,\s]+/,'');
+}
+
+function questionsFor(passage,key) {
+  const authored = authoredReadingQuestions.get(key);
+  if (authored) return authored;
+  const rows = passage.sentences.map(([english,korean],index) => ({english,korean:topicText(korean),index}));
+  const last = rows.length - 1;
+  const stop = new Set(['the','this','that','with','from','they','their','these','what','when','which','will','about','them','more','have','there','also','some','then','were','into','each','than','could','would']);
+  const rowTerms = rows.map(({english}) => new Set((english.toLowerCase().match(/[a-z]{4,}/g) || []).filter(word => !stop.has(word))));
+  const overlap = (a,b) => [...rowTerms[a]].filter(term => rowTerms[b].has(term)).length;
+  const relevance = index => rows.reduce((sum,row) => row.index === index ? sum : sum + overlap(row.index,index),0);
+  const broadClaim = /^(?:(?:the passage|the author|the writer|the text)\s+(?:says|suggests|argues|concludes|claims|emphasizes|shows|explains|urges)|the point|the main|the idea|the lesson|overall|in short|in the end|what matters|the example shows|these examples show)\b/i;
+  const ranked = rows.map(row => ({
+    ...row,
+    score:Math.min(8,relevance(row.index)) + (broadClaim.test(row.english) ? 9 : 0)
+      + (row.index === last ? 5 : row.index === last - 1 ? 4 : row.index === 0 ? 1 : 0)
+      - (/^(?:for example|for instance|imagine|think of|suppose|one day)\b/i.test(row.english) ? 7 : 0)
+  })).sort((a,b) => b.score - a.score);
+  const topic = ranked[0];
+  const details = rows.filter(row => row.korean !== topic.korean && !broadClaim.test(row.english))
+    .sort((a,b) => (overlap(b.index,topic.index) - overlap(a.index,topic.index))
+      || (Math.abs(a.korean.length - topic.korean.length) - Math.abs(b.korean.length - topic.korean.length)));
+  const options = [...new Set([...details,...ranked.filter(row => row.korean !== topic.korean)].map(row => row.korean))].slice(0,4);
+  const topicQuestion = {
+    choices:[topic.korean,...options],
+    explanation:'이 선택지는 글의 중심 내용을 가장 넓게 담아요. 다른 선택지는 본문에서 그 내용을 설명하는 사례나 일부 내용에 해당해요.'
+  };
+
+  for (const rule of inferencePatterns) {
+    const quote = rows.find(row => row.index > 0 && row.index !== topic.index && rule.pattern.test(row.english));
+    if (quote) return [topicQuestion,{quote:quote.english,choices:rule.choices,explanation:rule.explanation}];
+  }
+
+  const quote = rows.filter(row => row.index > 0 && row.index < last && row.index !== topic.index)
+    .sort((a,b) => overlap(b.index,topic.index) - overlap(a.index,topic.index))[0] || rows[0];
+  return [topicQuestion,{
+    quote:quote.english,
+    choices:[
+      '이 문장은 글의 중심 생각이 구체적인 상황에서 어떻게 나타나는지 이해하는 단서를 준다.',
+      '이 문장은 글의 중심 생각이 성립하지 않는 예외를 제시해 그 생각을 반박한다.',
+      '이 문장은 앞에 나온 설명의 정확한 수치나 빈도를 계산하여 비교한다.',
+      '이 문장은 앞에 나온 상황이 우연이었으므로 다른 경우에는 적용할 수 없다고 결론짓는다.',
+      '이 문장은 글쓴이의 생각을 잠시 유보하고 독자가 별개의 문제를 생각하게 한다.'
+    ],
+    explanation:'인용문을 글의 앞뒤와 함께 읽으면 중심 내용을 구체적으로 이해할 수 있어요. 인용한 문장의 상황이 글 전체와 어떻게 연결되는지 살펴보세요.'
+  }];
+}
+
+const writingGrammar = [
+  {
+    name:'관계대명사 who', pattern:/\b(?:person|people|student|students|friend|friends|child|children|reader|readers|someone|anyone|worker|workers|parent|teacher|writer|artist|scientist)s?\s+who\b/i,
+    prompt:'나는 동물을 돌보는 친구가 있다.', words:['a friend','animals','have','I','take care of'], answer:'I have a friend who takes care of animals.',
+    check:'사람을 나타내는 a friend 뒤에 who를 쓰고, 단수 주어에 맞춰 takes로 바꾸었는지 확인하세요.'
+  },
+  {
+    name:'관계대명사 that 또는 which', pattern:/\b(?:thing|things|book|books|way|ways|work|task|job|idea|ideas|word|words|story|stories|tool|tools|place|rule|rules|change|changes|device|form|forms|examples?|plants?|objects?|information|a machine|the machine|something)\s+(?:that|which)\b/i,
+    prompt:'나는 시간을 절약해 주는 도구를 사용한다.', words:['a tool','I','save','time','use'], answer:'I use a tool that saves time.',
+    check:'a tool 뒤의 that이나 which가 관계절의 주어예요. saves로 단수에 맞춰 쓰세요.'
+  },
+  {
+    name:'수동태 be + 과거분사', pattern:/\b(?:be|am|is|are|was|were|been|being)\s+(?:cleaned|made|used|built|written|called|seen|given|found|checked|designed|shared|taken|shown|chosen|allowed|removed|accepted|created|taught|changed|sold|saved|cut|read|replaced|put|needed|sent|protected)\b/i,
+    prompt:'그 교실은 매일 청소된다.', words:['clean','every day','the classroom'], answer:'The classroom is cleaned every day.',
+    check:'동작을 받는 the classroom을 주어로 쓰고 is cleaned로 수동태를 만들었는지 확인하세요.'
+  },
+  {
+    name:'전치사 뒤의 동명사', pattern:/\b(?:about|after|by|for|from|of|without|instead of|before|in)\s+[a-z]{2,}ing\b/i,
+    prompt:'우리는 새 종이를 사는 대신 오래된 종이를 사용한다.', words:['buy','new paper','old paper','use','we'], answer:'We use old paper instead of buying new paper.',
+    check:'instead of 뒤에는 buy를 동명사 buying으로 바꾸어 쓰세요.'
+  },
+  {
+    name:'목적을 나타내는 to부정사', pattern:/\b(?:in order to|(?:use|uses|used|using|help|helps|share|shares|shared|need|needs|save|saves|saved|start|starts|started)\b[^,.!?;]{3,58}\bto)\s+[a-z]+/i,
+    prompt:'나는 정보를 찾기 위해 도서관에 갔다.', words:['find','go','I','information','the library'], answer:'I went to the library to find information.',
+    check:'목적은 to find로, 주절의 과거 동작은 went로 표현하세요.'
+  },
+  {
+    name:'동사의 목적어로 쓰는 to부정사', pattern:/\b(?:want|wants|wanted|hope|hopes|decide|decides|decided|plan|plans|planned|try|tries|tried|learn|learns|learned|offer|offers|offered)\s+to\s+[a-z]+/i,
+    prompt:'그 학생은 친구를 돕기로 했다.', words:['a friend','decide','help','the student'], answer:'The student decided to help a friend.',
+    check:'과거형 decided 뒤에 to help를 붙이세요.'
+  },
+  {
+    name:'의무를 나타내는 have to', pattern:/\b(?:have|has|had)\s+to\s+[a-z]+/i,
+    prompt:'그 학생은 수업이 끝난 뒤 교실을 청소해야 한다.', words:['after class','clean','the classroom','the student'], answer:'The student has to clean the classroom after class.',
+    check:'the student가 단수이므로 has to를 쓰고, 그 뒤에는 동사원형 clean을 쓰세요.'
+  },
+  {
+    name:'조건을 나타내는 if절', pattern:/(?:^|[,;]\s*|\s)(?:if)\s+(?:a|an|the|we|you|they|it|people|someone|students|that|this)\b/i,
+    prompt:'우리가 자료를 공유하면 모두가 더 쉽게 배울 수 있다.', words:['can','easily','everyone','learn','more','share','the materials','we'], answer:'If we share the materials, everyone can learn more easily.',
+    check:'조건을 if절에 넣고, can 뒤에는 동사원형 learn을 쓰세요.'
+  },
+  {
+    name:'시간을 나타내는 when·before·after절', pattern:/\b(?:when|before|after|once|whenever|while)\s+(?:a|the|i|you|he|she|we|they|it|people|someone|students)\b/i,
+    prompt:'나는 집에 오면 숙제를 시작한다.', words:['come home','I','my homework','start'], answer:'When I come home, I start my homework.',
+    check:'when절로 시간을 나타내고, 주절에 I start my homework를 쓰세요.'
+  },
+  {
+    name:'비교급 + than', pattern:/\b(?:more|less|fewer|better|worse|easier|harder|larger|smaller|longer|shorter|faster|slower)\b[^,.!?;]{0,36}\bthan\b/i,
+    prompt:'이 책은 저 책보다 더 흥미롭다.', words:['be','interesting','that book','this book'], answer:'This book is more interesting than that book.',
+    check:'interesting 앞에 more를, 비교 대상 앞에 than을 쓰세요.'
+  },
+  {
+    name:'양보를 나타내는 although·even though', pattern:/\b(?:although|even though|though|even if)\b/i,
+    prompt:'일이 어려워도 우리는 계속할 것이다.', words:['be','continue','difficult','the work','we','will'], answer:'Although the work is difficult, we will continue.',
+    check:'양보하는 내용을 although절로, 실제로 하려는 일을 주절로 쓰세요.'
+  },
+  {
+    name:'이유를 나타내는 because절', pattern:/\bbecause\s+(?!of\b)[a-z]+/i,
+    prompt:'비가 왔기 때문에 우리는 집에 머물렀다.', words:['it','rain','stay home','we'], answer:'We stayed home because it rained.',
+    check:'because 뒤에 주어 it과 과거형 rained를 갖춘 절을 쓰세요.'
+  },
+  {
+    name:'의문사가 이끄는 간접의문문', pattern:/\b(?:know|knows|knew|learn|learns|understand|understands|see|ask|asks|asked|notice|notices|decide|decides|wonder|wonders|show|shows|explain|explains)\b[^,.!?;]{0,18}\b(?:how|why|what|when|where|whether|which)\s+(?:the|a|it|he|she|i|we|you|they|people|a student)\b/i,
+    prompt:'나는 그 기계가 어떻게 작동하는지 모른다.', words:['do','how','I','know','not','the machine','work'], answer:'I do not know how the machine works.',
+    check:'how 뒤에서는 주어 the machine이 동사 works보다 먼저 옵니다.'
+  },
+  {
+    name:'현재완료 have·has + 과거분사', pattern:/\b(?:have|has)\s+(?:(?:already|just|never|often|recently|long)\s+)?(?:been|changed|made|seen|found|learned|learnt|used|finished|done|become|given|shown|taken|heard|changed|grown|improved|developed)\b/i,
+    prompt:'그 마을은 지난 10년 동안 많이 변했다.', words:['a lot','change','over the last ten years','the town'], answer:'The town has changed a lot over the last ten years.',
+    check:'단수 주어 뒤에 has changed를 써서 지금까지 이어진 변화를 표현하세요.'
+  },
+  {
+    name:'동명사를 문장의 주어로 쓰기', pattern:/^(?:Learning|Reading|Watching|Thinking|Knowing|Writing|Making|Doing|Living|Looking|Trying|Working|Using|Sharing|Listening|Being|Taking|Understanding|Choosing|Seeing|Finding|Moving|Giving|Spending|Walking|Studying|Playing|Practicing|Accepting)\s+[^,]+/i,
+    prompt:'날마다 책을 읽는 것은 우리에게 도움이 된다.', words:['every day','help','read books','us'], answer:'Reading books every day helps us.',
+    check:'Reading books every day 전체가 하나의 주어이므로 helps를 쓰세요.'
+  },
+  {
+    name:'조동사 can 또는 could + 동사원형', pattern:/\b(?:can|could)\s+(?:(?:also|still|sometimes|often|even|not)\s+)?[a-z]+/i,
+    prompt:'작은 변화가 큰 차이를 만들 수 있다.', words:['a big difference','a small change','make'], answer:'A small change can make a big difference.',
+    check:'can 뒤에는 makes가 아니라 동사원형 make를 쓰세요.'
+  },
+  {
+    name:'that절을 목적어로 쓰기', pattern:/\b(?:think|thinks|thought|say|says|said|believe|believes|believed|notice|notices|show|shows|suggest|suggests|find|finds|found|learn|learns|learned|see|sees|saw|know|knows)\s+that\s+[a-z]+/i,
+    prompt:'나는 작은 변화가 중요하다고 생각한다.', words:['be','I','important','small changes','think'], answer:'I think that small changes are important.',
+    check:'that 다음에 주어 small changes와 동사 are를 써서 한 절을 만드세요.'
+  },
+  {
+    name:'등위접속사 but으로 두 생각 연결하기', pattern:/,\s+but\s+[a-z]+/i,
+    prompt:'그 계획은 간단하지만 많은 사람에게 도움이 될 수 있다.', words:['be','can','help','it','many people','simple','the plan'], answer:'The plan is simple, but it can help many people.',
+    check:'but 양쪽에 주어와 동사를 갖춘 두 절을 쓰세요.'
+  },
+  {
+    name:'There is·are로 존재 표현하기', pattern:/\bthere\s+(?:is|are|was|were)\b/i,
+    prompt:'이 문제를 해결하는 방법은 여러 가지가 있다.', words:['several ways','solve','this problem'], answer:'There are several ways to solve this problem.',
+    check:'several ways가 복수이므로 There are를 쓰세요.'
+  },
+  {
+    name:'be동사 뒤의 형용사', pattern:/\b(?:am|is|are|was|were|be)\s+(?:(?:very|quite|often|still|not)\s+)?(?:important|helpful|useful|different|difficult|easy|hard|simple|clear|ready|possible|necessary|special|better|similar|common|close|open|safe|strong|happy|good|bad|small)\b/i,
+    prompt:'이 정보는 학생들에게 유용하다.', words:['be','students','this information','useful'], answer:'This information is useful to students.',
+    check:'단수로 취급하는 information 뒤에 is를 쓰고 형용사 useful을 연결하세요.'
+  },
+  {
+    name:'부정문 do·does·did + not', pattern:/\b(?:do not|does not|did not|don't|doesn't|didn't)\b/i,
+    prompt:'그 어린이는 모든 답을 알지는 못한다.', words:['all the answers','know','the child'], answer:'The child does not know all the answers.',
+    check:'단수 주어 뒤에 does not을 쓰고 know는 동사원형으로 두세요.'
+  },
+  {
+    name:'시간을 더하는 전치사구', pattern:/\b(?:at night|in the morning|after school|in the past|over time|at first|for a long time|during [a-z ]+)\b/i,
+    prompt:'그 학생은 방과 후에 책을 읽는다.', words:['a book','after school','read','the student'], answer:'The student reads a book after school.',
+    check:'단수 주어에 reads를 쓰고 after school로 시간을 덧붙이세요.'
+  },
+  {
+    name:'and로 두 동작 연결하기', pattern:/\band\s+(?:then\s+)?(?:make|makes|move|moves|help|helps|save|saves|follow|follows|return|returns|share|shares|build|builds|learn|learns|use|uses|give|gives|take|takes|form|forms|protect|protects|read|reads|write|writes|pull|pulls|push|pushes)\b/i,
+    prompt:'그 학생은 질문을 읽고 답을 쓴다.', words:['a question','an answer','read','the student','write'], answer:'The student reads a question and writes an answer.',
+    check:'같은 단수 주어에 reads와 writes를 모두 맞추고 and로 연결하세요.'
+  }
+];
+
+function writingFor(passage) {
+  const seen = new Set();
+  return writingGrammar.flatMap(rule => {
+    const index = passage.sentences.findIndex(([sentence]) => rule.pattern.test(sentence));
+    const family = rule.name.startsWith('관계대명사') ? '관계대명사' : rule.name;
+    if (index < 0 || seen.has(family)) return [];
+    seen.add(family);
+    return [{...rule,quote:passage.sentences[index][0],sentenceNumber:index + 1}];
+  }).slice(0,3);
 }
 
 function renderQuiz(passage,key) {
   const form = byId('quiz');
-  const questions = questionsFor(passage);
-  const prompts = questions.map(([question,...choices],index) => {
+  form.previousElementSibling.textContent = '객관식 2문제 · 5지선다';
+  const questions = questionsFor(passage,key);
+  const indexInLibrary = Math.max(0,passages.indexOf(key));
+  const questionLabels = [
+    '1. 이 글의 주제로 가장 알맞은 것은?',
+    '2. 다음 문장이 글에서 전달하는 의미로 가장 알맞은 것은?'
+  ];
+  const prompts = questions.map(({quote,choices},index) => {
     const field = element('fieldset','question');
-    field.append(element('legend','',skillNames[index] + ' · ' + question));
-    choices.forEach((_,offset) => {
-      const order = (offset + passage.number + index) % choices.length;
+    field.append(element('legend','',questionLabels[index]));
+    if (quote) {
+      const reference = element('blockquote','hint',quote);
+      reference.lang = 'en';
+      field.append(reference);
+    }
+    const correctPosition = (indexInLibrary + index * 2) % choices.length;
+    const order = choices.map((_,offset) => (offset - correctPosition + choices.length) % choices.length);
+    order.forEach((choice,offset) => {
       const label = element('label','choice');
       const input = element('input');
       input.type = 'radio';
       input.name = 'answer-' + index;
-      input.value = order;
+      input.value = String(choice);
       input.required = true;
-      label.append(input,element('span','',choices[order]));
+      label.append(input,element('span','',String(offset + 1) + '. ' + choices[choice]));
       field.append(label);
     });
     return field;
   });
-  const submit = element('button','primary','채점하기');
+  const submit = element('button','primary','객관식 채점');
   const result = element('div','result');
   result.setAttribute('aria-live','polite');
   replace(form,...prompts,submit,result);
   form.onsubmit = event => {
     event.preventDefault();
     const answers = new FormData(form);
-    if (questions.some((_,number) => !answers.has('answer-' + number))) return;
-    const correct = questions.map((_,number) => answers.get('answer-' + number) === '0');
+    if (questions.some((_,index) => !answers.has('answer-' + index))) return;
+    const correct = questions.map((_,index) => answers.get('answer-' + index) === '0');
     const entry = record(key);
-    const attempt = {correct,at:new Date().toISOString()};
-    entry.attempts.push(attempt);
+    (entry.comprehension ||= []).push({correct,at:new Date().toISOString()});
     updateRecord(key,entry);
     const retry = element('button','','다시 풀기');
     retry.type = 'button';
@@ -821,42 +1369,47 @@ function renderQuiz(passage,key) {
       renderQuiz(passage,key);
       form.querySelector('input').focus();
     };
-    replace(result,element('strong','',formatScore(attempt)),...questions.map((question,index) =>
-      element('p','',skillNames[index] + ' · ' + (correct[index] ? '정답' : '오답 · 정답은 ' + question[1]))),retry);
+    const feedback = questions.flatMap(({choices,explanation},index) => [
+      element('p','',String(index + 1) + '번 ' + (correct[index] ? '정답' : '오답 · 정답 ' + choices[0])),
+      element('p','hint',explanation)
+    ]);
+    replace(result,element('strong','',formatScore({correct})),...feedback,retry);
     prompts.forEach(field => { field.disabled = true; });
     submit.disabled = true;
   };
 }
 
 function renderWritten(passage,key) {
-  const first = passage.sentences[0];
-  const middle = passage.sentences[Math.floor(passage.sentences.length / 2)];
-  const last = passage.sentences[passage.sentences.length - 1];
-  const entries = [
-    ['다음 문장을 우리말로 옮기세요. ' + first[0],first[1],'영어 문장의 주어와 동작을 빠뜨리지 않았는지 확인하세요.'],
-    ['다음 뜻을 영어 한 문장으로 쓰세요. ' + middle[1],middle[0],'주어와 동사의 어순, 시제, 문장 끝 문장부호를 확인하세요.'],
-    ['지문에서 중요한 문장을 하나 골라 우리말로 쓰고, 왜 골랐는지 설명하세요.',last[1],
-      '예시 외에 다른 문장도 가능해요. 지문 내용에 맞게 해석하고 고른 이유를 썼는지 확인하세요.']
-  ];
-  replace(byId('written'),element('h2','','주관식 3문제'),...entries.map(([prompt,answer,check],index) => {
+  const entries = writingFor(passage);
+  replace(byId('written'),element('h2','','주관식 3문제 · 영작'),...entries.map((task,index) => {
+    const {name,prompt,words,answer,check,quote,sentenceNumber} = task;
+    const number = index + 3;
     const wrapper = element('div','question written-question');
-    const id = 'written-answer-' + index;
-    const label = element('label','',(index + 1) + '. ' + prompt);
+    const id = 'written-answer-' + number;
+    const label = element('label','',number + '. ' + prompt);
     label.htmlFor = id;
+    const grammar = element('p','hint','사용할 문법 · ' + name);
+    const reference = element('blockquote','hint',quote);
+    reference.lang = 'en';
+    const wordBank = element('p','hint','쓸 단어 · ' + [...words].sort((a,b) => a.localeCompare(b,'en')).join(' · '));
+    wordBank.id = id + '-words';
     const input = element('textarea');
     input.id = id;
     input.rows = 2;
-    input.lang = index === 1 ? 'en' : 'ko';
-    const entry = record(key);
-    input.value = (entry.written && entry.written[index]) || '';
+    input.lang = 'en';
+    input.setAttribute('aria-describedby',wordBank.id);
+    input.value = record(key).writing?.[name] || '';
     input.onchange = () => {
       const current = record(key);
-      if (!current.written) current.written = {};
-      if (input.value.trim()) current.written[index] = input.value.trim();
-      else delete current.written[index];
+      const drafts = current.writing ||= {};
+      if (input.value.trim()) drafts[name] = input.value.trim();
+      else delete drafts[name];
       updateRecord(key,current);
     };
-    wrapper.append(label,input,details('예시 답안과 확인 기준',element('p','',answer),element('p','hint',check)));
+    const model = element('p','',answer);
+    model.lang = 'en';
+    wrapper.append(label,grammar,details('본문 ' + sentenceNumber + '번째 문장 보기',reference),
+      wordBank,input,details('예시 답안과 확인 기준',model,element('p','hint',check)));
     return wrapper;
   }));
 }
@@ -892,7 +1445,8 @@ function renderBooks() {
 function formatScore(attempt) {
   if (!attempt) return '—';
   const count = attempt.correct.filter(Boolean).length;
-  return Math.round(100 * count / 3) + '점 (' + count + '/3)';
+  const total = attempt.correct.length;
+  return Math.round(100 * count / total) + '점 (' + count + '/' + total + ')';
 }
 
 function formatTime(seconds) {
@@ -907,16 +1461,17 @@ function renderDashboard() {
   let total = 0;
   readingIndex.forEach(group => group.items.forEach(([number,count]) => {
     const entry = record(group.id + '/' + number);
-    const current = entry.attempts[entry.attempts.length - 1];
+    const attempts = entry.comprehension?.length ? entry.comprehension : entry.attempts;
+    const current = attempts[attempts.length - 1];
     total += count;
     finished += entry.done.length;
     seconds += entry.seconds;
-    if (current) latest.push(current);
+    if (entry.comprehension?.length) latest.push(current);
     if (entry.done.length || entry.seconds || current) {
       const row = element('tr');
       row.append(element('th','',passageLabels.get(group.id + '/' + number)),
-        ...[entry.done.length + '/' + count,formatTime(entry.seconds),formatScore(entry.attempts[0]),formatScore(current),
-          String(entry.attempts.length)].map(value => element('td','',value)));
+        ...[entry.done.length + '/' + count,formatTime(entry.seconds),formatScore(attempts[0]),formatScore(current),
+          String(attempts.length)].map(value => element('td','',value)));
       records.push(row);
     }
   }));
