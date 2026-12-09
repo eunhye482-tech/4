@@ -139,13 +139,17 @@ function showLevel(next) {
   Array.prototype.forEach.call(byId('levels').querySelectorAll('button'),button => {
     button.setAttribute('aria-pressed',String(button.dataset.level === next));
   });
-  if (!isBeginner) stopAudio();
+  if (!isBeginner) {
+    closeWord();
+    stopAudio();
+  }
 }
 
 function showSection(section) {
   captureTime();
   activeUntil = 0;
   stopAudio();
+  closeWord();
   for (const [panel,tab] of [['study','studyTab'],['books','bookTab'],['report','reportTab']]) {
     byId(panel).hidden = panel !== section;
     byId(tab).setAttribute('aria-pressed',String(panel === section));
@@ -160,11 +164,23 @@ const player = byId('audioPlayer');
 function stopAudio() {
   playbackRequest++;
   player.pause();
+  if ('speechSynthesis' in window && window.speechSynthesis.speaking) window.speechSynthesis.cancel();
   player.hidden = true;
 }
 
-function speak(id) {
+function speak(id,text = '') {
   stopAudio();
+  if (!id && text) {
+    if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.9;
+      window.speechSynthesis.speak(utterance);
+    } else {
+      notify('이 브라우저에서 영어 음성을 재생할 수 없어요.');
+    }
+    return;
+  }
   const request = playbackRequest;
   const offerPlayer = () => {
     if (request !== playbackRequest) return;
@@ -181,26 +197,163 @@ function speak(id) {
   });
 }
 
-function closeWord() {
+const customMeaning = element('input');
+customMeaning.id = 'customMeaning';
+customMeaning.type = 'text';
+customMeaning.maxLength = 100;
+customMeaning.placeholder = '뜻 직접 입력';
+customMeaning.setAttribute('aria-label','뜻 직접 입력');
+customMeaning.hidden = true;
+byId('selected').after(customMeaning);
+customMeaning.oninput = () => { byId('save').disabled = !customMeaning.value.trim(); };
+
+function closeWord(restoreFocus = false) {
   selectedWord = undefined;
-  byId('selection').hidden = true;
+  const selection = byId('selection');
+  selection.hidden = true;
+  byId('beginner').append(selection);
+  if (lastWordButton) {
+    lastWordButton.setAttribute('aria-expanded','false');
+    if (restoreFocus) lastWordButton.focus({preventScroll:true});
+    lastWordButton = undefined;
+  }
 }
 
 function wordButton(word) {
   const [english,korean,audio] = word;
-  const button = element('button','word');
+  const button = element('button','text-word',english);
   button.type = 'button';
-  const spelling = element('strong','',english);
-  spelling.lang = 'en';
-  button.append(spelling,element('span','meaning',korean));
+  button.lang = 'en';
+  button.setAttribute('aria-expanded','false');
+  button.setAttribute('aria-controls','selection');
   button.onclick = () => {
-    speak(audio);
+    closeWord();
     selectedWord = word;
     lastWordButton = button;
-    byId('selected').textContent = english + ' · ' + korean;
-    byId('selection').hidden = false;
+    button.setAttribute('aria-expanded','true');
+    byId('selected').textContent = english + ' · ' + (korean || '등록된 뜻이 없어요.');
+    customMeaning.value = '';
+    customMeaning.hidden = Boolean(korean);
+    const save = byId('save');
+    save.disabled = !korean;
+    const selection = byId('selection');
+    const anchor = button.closest('.reading, .chunk, .full-sentence');
+    anchor.after(selection);
+    selection.hidden = false;
+    selection.scrollIntoView({block:'nearest'});
+    (korean ? save : byId('close')).focus({preventScroll:true});
+    speak(audio,english);
   };
   return button;
+}
+
+const sharedReadingVocabulary = new Map(window.readingVocabulary || []);
+const fixedExpressions = [
+  [/^(?:(?:am|is|are|was|were|be|been|being|'m|'s|'re) about to|(?:i'm|he's|she's|it's|we're|you're|they're) about to)$/,'막 ~하려고 하다'],
+  [/^look(?:s|ed|ing)? forward to$/,'~을 기대하다'],
+  [/^(?:take|takes|took|taken|taking) care of$/,'~을 돌보다, 처리하다'],
+  [/^(?:have|has|had) to$/,'~해야 하다'],
+  [/^(?:be|am|is|are|was|were|been) able to$/,'~할 수 있다'],
+  [/^(?:be|am|is|are|was|were|been) going to$/,'~할 예정이다'],
+  [/^used to$/,'예전에는 ~하곤 했다'],
+  [/^because of$/,'~ 때문에'],
+  [/^in order to$/,'~하기 위해'],
+  [/^as soon as$/,'~하자마자'],
+  [/^as well as$/,'~뿐만 아니라'],
+  [/^even though$/,'비록 ~이지만'],
+  [/^such as$/,'~와 같은'],
+  [/^instead of$/,'~ 대신에'],
+  [/^in front of$/,'~의 앞에'],
+  [/^according to$/,'~에 따르면'],
+  [/^for example$/,'예를 들어'],
+  [/^at least$/,'적어도'],
+  [/^each other$/,'서로'],
+  [/^a lot of$/,'많은'],
+  [/^a number of$/,'여러, 다수의'],
+  [/^no longer$/,'더 이상 ~하지 않는'],
+  [/^(?:look|looks|looked|looking) after$/,'~을 돌보다'],
+  [/^(?:find|finds|found|finding) out$/,'알아내다'],
+  [/^(?:give|gives|gave|given|giving) up$/,'포기하다'],
+];
+const basicMeanings = new Map(Object.entries({
+  ...{"one":"하나, 한 사람","also":"또한","some":"몇몇, 약간의","someone":"누군가","even":"심지어, ~조차","thing":"것, 물건","things":"것들, 물건들","while":"~하는 동안, 반면에","much":"많은, 훨씬","like":"좋아하다, ~처럼","two":"둘, 두 개","very":"매우","there":"거기에, ~이 있다","each":"각각의","both":"둘 다","become":"~이 되다","after":"~후에","only":"오직, ~만","easier":"더 쉬운","says":"말하다","next":"다음의, 그다음에","get":"얻다, 받다, ~하게 되다","made":"만들었다, 만들어진","over":"~위로, ~넘게, ~동안","once":"한 번, 일단 ~하면, 예전에","well":"잘","through":"~을 통과하여, ~을 통해","cannot":"~할 수 없다","away":"떨어져, 멀리","too":"너무, ~도","all":"모두, 모든","between":"~사이에","author":"글쓴이, 저자","say":"말하다","again":"다시","now":"지금","several":"몇몇의, 여러","no":"아니요, ~이 없는","go":"가다","harder":"더 어려운, 더 열심히","few":"거의 없는, 소수의","always":"항상","quite":"꽤, 상당히","come":"오다","yet":"아직, 하지만","put":"놓다, 두다","doing":"하는 중, 하는 것","back":"뒤로, 다시","never":"결코 ~하지 않다","sometimes":"때때로","just":"그냥, 딱, 방금","else":"그 밖에, 다른","comes":"오다","far":"멀리, 훨씬","most":"대부분의, 가장","still":"여전히, 그래도","neither":"둘 다 ~아니다","another":"또 다른","other":"다른","before":"~전에","last":"마지막의, 지속되다","same":"같은","any":"어떤, 아무","enough":"충분한","almost":"거의","often":"자주","less":"더 적은, 덜","more":"더 많은, 더","everyone":"모든 사람","anyone":"누구든지, 누군가","something":"무엇인가","nothing":"아무것도 없음","everything":"모든 것","anything":"무엇이든, 무엇인가","until":"~까지","during":"~동안","against":"~에 반대하여, ~에 기대어","around":"~주위에, 대략","under":"~아래에","above":"~위에","along":"~을 따라","across":"~을 가로질러, ~건너편에","later":"나중에","earlier":"앞서, 더 일찍","went":"갔다","seen":"본, 보여진","saw":"보았다","told":"말했다, 알려 주었다","said":"말했다","brought":"가져왔다","took":"가져갔다, 시간이 걸렸다","got":"얻었다, ~하게 됐다","gave":"주었다","found":"찾았다, 발견했다","felt":"느꼈다","left":"떠났다, 남겨 두었다, 왼쪽","knew":"알고 있었다","own":"자기 자신의, 소유하다","such":"그러한","many":"많은","wherever":"어디든, 어디에서든","whether":"~인지 아닌지","whom":"누구를, 누구에게","whose":"누구의, ~의","although":"비록 ~이지만","unless":"~하지 않는 한","rather":"오히려, 다소","perhaps":"아마도","probably":"아마","already":"이미","really":"정말, 실제로","together":"함께","either":"어느 쪽이든, ~도 아니다","toward":"~쪽으로","among":"~중에서","outside":"밖에, 밖","inside":"안에, 내부","beyond":"~너머, ~을 넘어서","herself":"그녀 자신","himself":"그 자신","itself":"그것 자체","themselves":"그들 자신","yourself":"너 자신","ourselves":"우리 자신","myself":"나 자신"},
+  a:'하나의, 어떤',an:'하나의, 어떤',the:'그',i:'나',you:'너, 당신',he:'그',she:'그녀',it:'그것',we:'우리',they:'그들',
+  me:'나를, 나에게',him:'그를, 그에게',her:'그녀를, 그녀의',them:'그들을, 그들에게',us:'우리를, 우리에게',
+  my:'나의',your:'너의, 당신의',his:'그의',its:'그것의',our:'우리의',their:'그들의',
+  this:'이것, 이',that:'저것, 그, ~라는',these:'이것들, 이',those:'저것들, 그',
+  am:'~이다, ~에 있다',is:'~이다, ~에 있다',are:'~이다, ~에 있다',was:'~이었다, ~에 있었다',were:'~이었다, ~에 있었다',
+  be:'~이다, ~에 있다',been:'~이었다, ~에 있었다',being:'~인 상태, ~하는 중',
+  have:'가지다, ~했다',has:'가지다, ~했다',had:'가지고 있었다, ~했었다',do:'하다',does:'하다',did:'했다',
+  can:'~할 수 있다',could:'~할 수 있었다, ~할 수도 있다',will:'~할 것이다',would:'~할 것이다, ~하곤 했다',
+  should:'~하는 것이 좋다, ~해야 한다',must:'~해야 한다',may:'~할 수도 있다',might:'~할 수도 있다',
+  "i'm":'나는 ~이다',"you're":'너는 ~이다',"he's":'그는 ~이다',"she's":'그녀는 ~이다',"it's":'그것은 ~이다',"we're":'우리는 ~이다',"they're":'그들은 ~이다',"can't":'~할 수 없다',"don't":'~하지 않는다',"doesn't":'~하지 않는다',"didn't":'~하지 않았다',"isn't":'~이 아니다',"aren't":'~이 아니다',"wasn't":'~이 아니었다',"weren't":'~이 아니었다',"won't":'~하지 않을 것이다',"wouldn't":'~하지 않을 것이다',"couldn't":'~할 수 없었다',"shouldn't":'~하면 안 된다',"haven't":'아직 ~하지 않았다',"hasn't":'아직 ~하지 않았다',not:'~하지 않다',and:'그리고, ~와',or:'또는',but:'하지만',if:'만약 ~라면',because:'~ 때문에',
+  as:'~로서, ~할 때, ~처럼',than:'~보다',then:'그때, 그다음에',so:'그래서, 매우',though:'비록 ~이지만',
+  to:'~에, ~하기 위해',of:'~의',in:'~안에, ~에서',on:'~위에, ~에',at:'~에',for:'~을 위해, ~동안',
+  from:'~에서, ~부터',with:'~와 함께, ~을 써서',by:'~에 의해, ~옆에, ~까지',without:'~없이',
+  about:'~에 관하여, 약',into:'~안으로',out:'밖으로',up:'위로',down:'아래로',
+  what:'무엇, ~하는 것',who:'누구, ~하는 사람',which:'어느 것, ~하는 것',where:'어디, ~하는 곳',
+  when:'언제, ~할 때',why:'왜, ~하는 이유',how:'어떻게, ~하는 방법'
+}));
+
+function vocabularyKey(text) {
+  return text.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
+}
+
+function lookupWord(text,local) {
+  const key = vocabularyKey(text);
+  const own = local.get(key);
+  if (own) return [text,own[1],own[2]];
+  if (basicMeanings.has(key)) return [text,basicMeanings.get(key),null];
+  const direct = sharedReadingVocabulary.get(key);
+  if (direct) return [text,direct.map(([meaning]) => meaning).join(' / '),direct[0][1]];
+  const baseWord = key.replace(/(?:'s|')$/,'');
+  const roots = [];
+  if (/ies$/.test(baseWord)) roots.push(baseWord.slice(0,-3) + 'y');
+  if (/s$/.test(baseWord)) roots.push(baseWord.slice(0,-1));
+  if (/es$/.test(baseWord)) roots.push(baseWord.slice(0,-2));
+  if (/(?:ed|ing)$/.test(baseWord)) {
+    const base = baseWord.replace(/(?:ed|ing)$/,'');
+    roots.push(base,base + 'e');
+    if (/(.)\1$/.test(base)) roots.push(base.slice(0,-1));
+  }
+  const root = [baseWord,...roots].find(candidate => candidate.length > 2 && (local.has(candidate) || sharedReadingVocabulary.has(candidate)));
+  const meaning = local.get(root)?.[1] || sharedReadingVocabulary.get(root)?.map(([gloss]) => gloss).join(' / ') || '';
+  return [text,meaning,null];
+}
+
+function vocabularyParts(text,local) {
+  const tokens = [...text.matchAll(/[A-Za-z]+(?:['’\-][A-Za-z]+)*/g)];
+  const parts = [];
+  let offset = 0;
+  for (let index = 0; index < tokens.length;) {
+    const start = tokens[index].index;
+    if (start > offset) parts.push(text.slice(offset,start));
+    let count = 1;
+    let entry;
+    for (let size = Math.min(5,tokens.length - index); size > 1; size--) {
+      const last = tokens[index + size - 1];
+      const literal = text.slice(start,last.index + last[0].length);
+      if (!/^[A-Za-z'’\-\s]+$/.test(literal)) continue;
+      const key = vocabularyKey(literal);
+      const fixed = fixedExpressions.find(([pattern]) => pattern.test(key));
+      const source = local.get(key);
+      if (!fixed && !source) continue;
+      entry = [literal,fixed?.[1] || source[1],source?.[2] ?? null];
+      count = size;
+      break;
+    }
+    parts.push(entry || lookupWord(tokens[index][0],local));
+    const last = tokens[index + count - 1];
+    offset = last.index + last[0].length;
+    index += count;
+  }
+  if (offset < text.length) parts.push(text.slice(offset));
+  return parts;
+}
+
+function vocabularyText(node,text,local) {
+  node.append(...vocabularyParts(text,local).map(part =>
+    typeof part === 'string' ? part : wordButton(part)));
 }
 
 function record(key) {
@@ -248,7 +401,7 @@ function chunks(sentence) {
   const prepositions = /^(?:about|above|across|after|against|along|among|around|as|at|before|behind|below|between|by|despite|during|for|from|in|inside|into|of|off|on|onto|out|over|past|since|through|throughout|to|toward|under|until|up|upon|with|within|without)$/;
   const linkers = /^(?:and|or|but|yet|so|than|when|whenever|where|whether|while|who|whose|which|what|why|how|if|unless|although|because|once)$/;
   const verbs = /^(?:accept|add|affect|allow|appear|ask|avoid|becom|begin|believ|belong|bring|build|call|care|chang|choos|com|compar|consider|continu|creat|decid|describ|develop|disappear|discover|do|draw|encourag|end|expect|explain|fac|feel|felt|find|follow|forg|form|get|giv|go|grow|happen|hear|help|hold|includ|increas|influenc|involv|join|keep|know|learn|leav|let|lik|liv|look|los|mak|mean|meet|mov|need|notic|offer|open|pay|play|point|prefer|preserv|prevent|provid|put|reach|read|receiv|reduc|relat|remain|remember|replac|requir|rais|respond|return|run|say|seem|see|send|serv|show|sit|sound|speak|spend|stand|start|stay|stop|studi|study|suggest|support|tak|talk|teach|tell|thank|think|told|took|treat|tri|try|turn|understand|us|valu|view|visit|wait|want|watch|went|work|writ)(?:e|es|s|ed|d|ing|t|en|n|ne)?$/;
-  const fixed = /\b(?:a lot of|a number of|at (?:all|first|last|least|once|the same time)|as (?:a result|long as|soon as|well as)|because of|both sides|by the way|each other|even (?:if|when|though)|for (?:example|instance)|in (?:addition to|front of|order to|spite of|fact)|instead of|kind of|more than|no longer|one another|out of|rather than|such as|used to|have to|has to|had to|going to|able to|according to|due to|look(?:s|ed|ing)? (?:at|for|after|up)|take(?:s|n)? (?:care of|part in|place)|pay(?:s|ing)? attention to)\b/g;
+  const fixed = /\b(?:(?:am|is|are|was|were|be|been|being) about to|(?:i'm|he's|she's|it's|we're|you're|they're) about to|look(?:s|ed|ing)? forward to|(?:take|takes|took|taken|taking) care of|a lot of|a number of|at (?:all|first|last|least|once|the same time)|as (?:a result|long as|soon as|well as)|because of|both sides|by the way|each other|even (?:if|when|though)|for (?:example|instance)|in (?:addition to|front of|order to|spite of|fact)|instead of|kind of|more than|no longer|one another|out of|rather than|such as|used to|have to|has to|had to|going to|able to|according to|due to|look(?:s|ed|ing)? (?:at|for|after|up)|take(?:s|n)? (?:care of|part in|place)|pay(?:s|ing)? attention to)\b/g;
   const joined = terms.join(' ');
   const protectedBreaks = new Set();
   for (const match of joined.matchAll(fixed)) {
@@ -321,15 +474,16 @@ function grammarPoint(sentence) {
 
 function renderPassage(passage,key) {
   byId('readingTitle').textContent = passageLabels.get(key);
-  byId('fullText').textContent = passage.sentences.map(row => row[0]).join(' ');
-  const sentenceWords = passage.sentences.map(() => []);
-  passage.words.forEach(word => {
-    const english = word[0].toLowerCase().replace(/[.*+?^\u0024{}()|[\]\\]/g,'\\$&');
-    const pattern = new RegExp('(?:^|[^A-Za-z])' + english + '(?:$|[^A-Za-z])','i');
-    const index = passage.sentences.findIndex(([sentence]) => pattern.test(sentence));
-    if (index >= 0) sentenceWords[index].push(word);
+  const vocabulary = new Map(passage.words.map(word => [vocabularyKey(word[0]),word]));
+  const fullText = byId('fullText');
+  fullText.replaceChildren();
+  passage.sentences.forEach(([sentence]) => {
+    const paragraph = element('p','sentence full-sentence');
+    paragraph.lang = 'en';
+    vocabularyText(paragraph,sentence,vocabulary);
+    fullText.append(paragraph);
   });
-  replace(byId('passageWords'),...passage.words.map(wordButton));
+  byId('passageWords')?.closest('details')?.remove();
   replace(byId('sentences'),...passage.sentences.map(([english,korean,audio],index) => {
     const card = element('article','card');
     const row = element('div','reading');
@@ -337,17 +491,14 @@ function renderPassage(passage,key) {
     listen.type = 'button';
     listen.setAttribute('aria-label',(index + 1) + '번 문장 듣기');
     listen.onclick = () => speak(audio);
-    const line = element('p','sentence',english);
+    const line = element('p','sentence');
     line.lang = 'en';
+    vocabularyText(line,english,vocabulary);
     row.append(listen,line);
     card.append(row);
-    if (sentenceWords[index].length) {
-      const vocab = element('div','words');
-      vocab.append(...sentenceWords[index].map(wordButton));
-      card.append(vocab);
-    }
-    const split = element('p','chunk',chunks(english));
+    const split = element('p','chunk');
     split.lang = 'en';
+    vocabularyText(split,chunks(english),vocabulary);
     const grammar = grammarPoint(english);
     const interpretation = details('해석 보기',element('p','',korean));
     if (grammar) interpretation.append(element('p','hint',grammar));
@@ -461,7 +612,7 @@ function renderBooks() {
     listen.type = 'button';
     listen.lang = 'en';
     listen.onclick = () => {
-      speak(audio);
+      speak(audio,english);
       const englishVisible = listen.lang === 'en';
       listen.textContent = englishVisible ? korean : english;
       listen.lang = englishVisible ? 'ko' : 'en';
@@ -574,20 +725,30 @@ byId('studyTab').onclick = () => showSection('study');
 byId('bookTab').onclick = () => showSection('books');
 byId('reportTab').onclick = () => showSection('report');
 byId('book').onchange = () => { selectedBook = Number(byId('book').value); renderBooks(); };
-byId('close').onclick = () => {
-  closeWord();
-  if (lastWordButton) lastWordButton.focus();
+byId('close').onclick = () => closeWord(true);
+byId('selection').onkeydown = event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeWord(true);
+  }
 };
 byId('save').onclick = () => {
   if (!selectedWord) return;
+  const [english,korean,audio] = selectedWord;
+  const meaning = korean || customMeaning.value.trim();
+  if (!meaning) return;
   const book = books[Number(byId('destination').value)];
-  if (book.words.some(word => word[0] === selectedWord[0] && word[1] === selectedWord[1])) {
-    notify('이미 단어장에 있는 단어예요.');
+  if (book.words.some(word => vocabularyKey(word[0]) === vocabularyKey(english) && word[1] === meaning)) {
+    notify('이미 단어장에 있는 표현이에요.');
     return;
   }
-  book.words.push(selectedWord);
-  if (store(keys.books,books)) notify('단어장에 추가했어요.');
-  closeWord();
+  book.words.push([english,meaning,audio]);
+  if (!store(keys.books,books)) {
+    book.words.pop();
+    return;
+  }
+  notify('단어장에 추가했어요.');
+  closeWord(true);
 };
 byId('create').onsubmit = event => {
   event.preventDefault();
