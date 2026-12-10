@@ -77,6 +77,9 @@ dialog::backdrop{background:#142b4870}
 .levels strong,.levels span{display:block}.levels span{color:var(--muted);font-size:.85rem;margin-top:4px}
 .levels button[aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}
 .levels button[aria-pressed=true] span{color:white}
+.passage-ranges{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(75px,100%),1fr));gap:6px;margin:12px 0 0}
+.passage-ranges button{padding:.35rem .25rem;white-space:nowrap;font-size:.88rem;font-variant-numeric:tabular-nums}
+.passage-ranges button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white;font-weight:700}
 .library>div{display:flex;align-items:center;gap:8px}
 .overview{margin:14px 0}.overview summary,.reading-notes summary{font-weight:700;cursor:pointer}
 .overview p{margin:12px 0 0}.chunk{overflow-wrap:anywhere}
@@ -145,6 +148,6 @@ dialog::backdrop{background:#142b4870}
 </main>
 <script src="data/index.js"></script>
 <script src="data/vocabulary.js?v=1"></script>
-<script src="app.js?v=721f5b3"></script>
+<script src="app.js?v=d97fe28"></script>
 </body>
 </html>
