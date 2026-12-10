@@ -204,24 +204,69 @@ function showSection(section) {
 
 const player = byId('audioPlayer');
 
+const speech = window.speechSynthesis;
+let cancelVoiceWait;
+speech?.getVoices();
+
 function stopAudio() {
   playbackRequest++;
   player.pause();
-  if ('speechSynthesis' in window && window.speechSynthesis.speaking) window.speechSynthesis.cancel();
+  cancelVoiceWait?.();
+  if (speech?.speaking || speech?.pending) speech.cancel();
   player.hidden = true;
+}
+
+function speakEnglish(text) {
+  if (!speech || !('SpeechSynthesisUtterance' in window)) {
+    notify('이 브라우저에서 영어 음성을 재생할 수 없어요.');
+    return;
+  }
+
+  const request = playbackRequest;
+  const selectVoice = () => {
+    const english = speech.getVoices().filter(voice => /^en(?:[-_]|$)/i.test(voice.lang));
+    return english.find(voice => /^en[-_]US$/i.test(voice.lang)) || english[0];
+  };
+  const play = voice => {
+    if (request !== playbackRequest) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = voice;
+    utterance.lang = voice.lang.replace(/_/g,'-');
+    utterance.rate = 0.9;
+    utterance.onerror = () => {
+      if (request === playbackRequest) notify('영어 음성을 재생할 수 없어요. 기기의 영어 음성 설정을 확인해 주세요.');
+    };
+    speech.speak(utterance);
+  };
+
+  const voice = selectVoice();
+  if (voice) {
+    play(voice);
+    return;
+  }
+
+  const onVoicesChanged = () => {
+    const available = selectVoice();
+    if (!available) return;
+    cancelVoiceWait();
+    play(available);
+  };
+  const timer = setTimeout(() => {
+    cancelVoiceWait();
+    notify('영어 음성이 없어요. 기기 설정에서 영어 음성을 추가해 주세요.');
+  },1000);
+  cancelVoiceWait = () => {
+    clearTimeout(timer);
+    speech.removeEventListener('voiceschanged',onVoicesChanged);
+    cancelVoiceWait = undefined;
+  };
+  speech.addEventListener('voiceschanged',onVoicesChanged);
 }
 
 function speak(id,text = '') {
   stopAudio();
   if (!id && text) {
-    if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-US';
-      utterance.rate = 0.9;
-      window.speechSynthesis.speak(utterance);
-    } else {
-      notify('이 브라우저에서 영어 음성을 재생할 수 없어요.');
-    }
+    speakEnglish(text);
     return;
   }
   const request = playbackRequest;
