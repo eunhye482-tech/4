@@ -8,6 +8,8 @@ const skillNames = ['주제 찾기','문장 의미 추론'];
 const sets = new Map(readingIndex.map(set => [set.id,set]));
 const passages = readingIndex.flatMap(set => set.items.map(([number]) => set.id + '/' + number));
 const passageLabels = new Map(passages.map((key,index) => [key,'지문 ' + (index + 1)]));
+const passageRangeSize = 50;
+const passageRangeButtons = [];
 const loadedSets = new Map();
 window.readingSets = {};
 let books = read(keys.books,[{name:'기본 단어장',words:[]}]);
@@ -61,6 +63,36 @@ function options(id,values,pick) {
   const previous = String(pick === undefined ? select.value : pick);
   replace(select,...values.map(([name,value]) => new Option(name,value)));
   if (values.some(([,value]) => String(value) === previous)) select.value = previous;
+}
+
+function selectPassageRange(rangeIndex,pick) {
+  const first = rangeIndex * passageRangeSize;
+  const keysInRange = passages.slice(first,first + passageRangeSize);
+  options('passage',keysInRange.map(key => [passageLabels.get(key),key]),pick || keysInRange[0]);
+  passageRangeButtons.forEach((button,index) => {
+    button.setAttribute('aria-pressed',String(index === rangeIndex));
+  });
+}
+
+function mountPassageRanges() {
+  const rangeNav = element('nav','passage-ranges');
+  rangeNav.setAttribute('aria-label','지문 번호 범위');
+  for (let first = 0; first < passages.length; first += passageRangeSize) {
+    const rangeIndex = passageRangeButtons.length;
+    const last = Math.min(first + passageRangeSize,passages.length);
+    const button = element('button','',(first + 1) + '–' + last);
+    button.type = 'button';
+    button.setAttribute('aria-controls','passage');
+    button.onclick = () => {
+      if (button.getAttribute('aria-pressed') === 'true') return;
+      selectPassageRange(rangeIndex);
+      openPassage();
+    };
+    passageRangeButtons.push(button);
+    rangeNav.append(button);
+  }
+  byId('passage').closest('.library').before(rangeNav);
+  selectPassageRange(0);
 }
 
 function loadSet(id) {
@@ -3912,8 +3944,9 @@ byId('resume').onclick = () => {
   const group = mark && sets.get(mark.group);
   if (!group) return;
   const key = group.id + '/' + mark.number;
-  if (!passageLabels.has(key)) return;
-  byId('passage').value = key;
+  const index = passages.indexOf(key);
+  if (index < 0) return;
+  selectPassageRange(Math.floor(index / passageRangeSize),key);
   openPassage();
 };
 byId('levels').onclick = event => {
@@ -3974,7 +4007,7 @@ if (new URLSearchParams(location.search).has('embedded')) {
   byId('study').querySelector('h1').hidden = true;
   byId('levels').style.display = 'none';
 }
-options('passage',passages.map(key => [passageLabels.get(key),key]));
+mountPassageRanges();
 renderBooks();
 bookmark();
 openPassage(false);
