@@ -1,8 +1,17 @@
 const byId = id => document.getElementById(id);
+const guestMode = new URLSearchParams(location.search).get('mode') === 'guest';
+const accountScope = document.querySelector('meta[name="midterm-account"]')?.content;
+const keyPrefix = accountScope ? 'reading4:student:' + accountScope : 'reading4';
+let temporaryStorage = new Map();
+if (guestMode && window.parent !== window) {
+  try {
+    temporaryStorage = window.parent.midtermGuestStorage ?? temporaryStorage;
+  } catch {}
+}
 const keys = {
-  books:'reading4:books',
-  progress:'reading4:progress',
-  resume:'reading4:resume'
+  books:keyPrefix + ':books',
+  progress:keyPrefix + ':progress',
+  resume:keyPrefix + ':resume'
 };
 const skillNames = ['주제 찾기','문장 의미 추론'];
 const sets = new Map(readingIndex.map(set => [set.id,set]));
@@ -26,13 +35,15 @@ let lastTick = performance.now();
 let level = 'beginner';
 
 function read(key,fallback) {
-  try { return JSON.parse(localStorage.getItem(key)) || fallback; }
+  try { return JSON.parse(guestMode ? temporaryStorage.get(key) : localStorage.getItem(key)) || fallback; }
   catch { return fallback; }
 }
 
 function store(key,value) {
   try {
-    localStorage.setItem(key,JSON.stringify(value));
+    const saved = JSON.stringify(value);
+    if (guestMode) temporaryStorage.set(key,saved);
+    else localStorage.setItem(key,saved);
     return true;
   } catch {
     notify('이 브라우저에 학습 기록을 저장하지 못했어요.');
