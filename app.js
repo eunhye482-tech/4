@@ -681,9 +681,20 @@ function vocabularyParts(text,local) {
   return parts;
 }
 
+const unlinkedReadingWords = new Set(`
+  a an the and or but nor so yet
+  am is are was were be been being
+  i me my mine you your yours he him his she her hers it its we us our ours
+  they them their theirs this that these those
+  at by for from in of on to with
+  can could may might must shall should will would
+`.trim().split(/\s+/));
+
 function vocabularyText(node,text,local) {
-  node.append(...vocabularyParts(text,local).map(part =>
-    typeof part === 'string' ? part : wordButton(part)));
+  node.append(...vocabularyParts(text,local).map(part => {
+    if (typeof part === 'string') return part;
+    return unlinkedReadingWords.has(vocabularyKey(part[0])) ? part[0] : wordButton(part);
+  }));
 }
 
 function record(key) {
