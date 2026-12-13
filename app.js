@@ -3677,132 +3677,96 @@ function questionsFor(passage,key) {
 }
 
 const writingGrammar = [
-  {
-    name:'관계대명사 who', pattern:/\b(?:person|people|student|students|friend|friends|child|children|reader|readers|someone|anyone|worker|workers|parent|teacher|writer|artist|scientist)s?\s+who\b/i,
-    prompt:'나는 동물을 돌보는 친구가 있다.', words:['a friend','animals','have','I','take care of'], answer:'I have a friend who takes care of animals.',
-    check:'사람을 나타내는 a friend 뒤에 who를 쓰고, 단수 주어에 맞춰 takes로 바꾸었는지 확인하세요.'
-  },
-  {
-    name:'관계대명사 that 또는 which', pattern:/\b(?:thing|things|book|books|way|ways|work|task|job|idea|ideas|word|words|story|stories|tool|tools|place|rule|rules|change|changes|device|form|forms|examples?|plants?|objects?|information|a machine|the machine|something)\s+(?:that|which)\b/i,
-    prompt:'나는 시간을 절약해 주는 도구를 사용한다.', words:['a tool','I','save','time','use'], answer:'I use a tool that saves time.',
-    check:'a tool 뒤의 that이나 which가 관계절의 주어예요. saves로 단수에 맞춰 쓰세요.'
-  },
-  {
-    name:'수동태 be + 과거분사', pattern:/\b(?:be|am|is|are|was|were|been|being)\s+(?:cleaned|made|used|built|written|called|seen|given|found|checked|designed|shared|taken|shown|chosen|allowed|removed|accepted|created|taught|changed|sold|saved|cut|read|replaced|put|needed|sent|protected)\b/i,
-    prompt:'그 교실은 매일 청소된다.', words:['clean','every day','the classroom'], answer:'The classroom is cleaned every day.',
-    check:'동작을 받는 the classroom을 주어로 쓰고 is cleaned로 수동태를 만들었는지 확인하세요.'
-  },
-  {
-    name:'전치사 뒤의 동명사', pattern:/\b(?:about|after|by|for|from|of|without|instead of|before|in)\s+[a-z]{2,}ing\b/i,
-    prompt:'우리는 새 종이를 사는 대신 오래된 종이를 사용한다.', words:['buy','new paper','old paper','use','we'], answer:'We use old paper instead of buying new paper.',
-    check:'instead of 뒤에는 buy를 동명사 buying으로 바꾸어 쓰세요.'
-  },
-  {
-    name:'목적을 나타내는 to부정사', pattern:/\b(?:in order to|(?:use|uses|used|using|help|helps|share|shares|shared|need|needs|save|saves|saved|start|starts|started)\b[^,.!?;]{3,58}\bto)\s+[a-z]+/i,
-    prompt:'나는 정보를 찾기 위해 도서관에 갔다.', words:['find','go','I','information','the library'], answer:'I went to the library to find information.',
-    check:'목적은 to find로, 주절의 과거 동작은 went로 표현하세요.'
-  },
-  {
-    name:'동사의 목적어로 쓰는 to부정사', pattern:/\b(?:want|wants|wanted|hope|hopes|decide|decides|decided|plan|plans|planned|try|tries|tried|learn|learns|learned|offer|offers|offered)\s+to\s+[a-z]+/i,
-    prompt:'그 학생은 친구를 돕기로 했다.', words:['a friend','decide','help','the student'], answer:'The student decided to help a friend.',
-    check:'과거형 decided 뒤에 to help를 붙이세요.'
-  },
-  {
-    name:'의무를 나타내는 have to', pattern:/\b(?:have|has|had)\s+to\s+[a-z]+/i,
-    prompt:'그 학생은 수업이 끝난 뒤 교실을 청소해야 한다.', words:['after class','clean','the classroom','the student'], answer:'The student has to clean the classroom after class.',
-    check:'the student가 단수이므로 has to를 쓰고, 그 뒤에는 동사원형 clean을 쓰세요.'
-  },
-  {
-    name:'조건을 나타내는 if절', pattern:/(?:^|[,;]\s*|\s)(?:if)\s+(?:a|an|the|we|you|they|it|people|someone|students|that|this)\b/i,
-    prompt:'우리가 자료를 공유하면 모두가 더 쉽게 배울 수 있다.', words:['can','easily','everyone','learn','more','share','the materials','we'], answer:'If we share the materials, everyone can learn more easily.',
-    check:'조건을 if절에 넣고, can 뒤에는 동사원형 learn을 쓰세요.'
-  },
-  {
-    name:'시간을 나타내는 when·before·after절', pattern:/\b(?:when|before|after|once|whenever|while)\s+(?:a|the|i|you|he|she|we|they|it|people|someone|students)\b/i,
-    prompt:'나는 집에 오면 숙제를 시작한다.', words:['come home','I','my homework','start'], answer:'When I come home, I start my homework.',
-    check:'when절로 시간을 나타내고, 주절에 I start my homework를 쓰세요.'
-  },
-  {
-    name:'비교급 + than', pattern:/\b(?:more|less|fewer|better|worse|easier|harder|larger|smaller|longer|shorter|faster|slower)\b[^,.!?;]{0,36}\bthan\b/i,
-    prompt:'이 책은 저 책보다 더 흥미롭다.', words:['be','interesting','that book','this book'], answer:'This book is more interesting than that book.',
-    check:'interesting 앞에 more를, 비교 대상 앞에 than을 쓰세요.'
-  },
-  {
-    name:'양보를 나타내는 although·even though', pattern:/\b(?:although|even though|though|even if)\b/i,
-    prompt:'일이 어려워도 우리는 계속할 것이다.', words:['be','continue','difficult','the work','we','will'], answer:'Although the work is difficult, we will continue.',
-    check:'양보하는 내용을 although절로, 실제로 하려는 일을 주절로 쓰세요.'
-  },
-  {
-    name:'이유를 나타내는 because절', pattern:/\bbecause\s+(?!of\b)[a-z]+/i,
-    prompt:'비가 왔기 때문에 우리는 집에 머물렀다.', words:['it','rain','stay home','we'], answer:'We stayed home because it rained.',
-    check:'because 뒤에 주어 it과 과거형 rained를 갖춘 절을 쓰세요.'
-  },
-  {
-    name:'의문사가 이끄는 간접의문문', pattern:/\b(?:know|knows|knew|learn|learns|understand|understands|see|ask|asks|asked|notice|notices|decide|decides|wonder|wonders|show|shows|explain|explains)\b[^,.!?;]{0,18}\b(?:how|why|what|when|where|whether|which)\s+(?:the|a|it|he|she|i|we|you|they|people|a student)\b/i,
-    prompt:'나는 그 기계가 어떻게 작동하는지 모른다.', words:['do','how','I','know','not','the machine','work'], answer:'I do not know how the machine works.',
-    check:'how 뒤에서는 주어 the machine이 동사 works보다 먼저 옵니다.'
-  },
-  {
-    name:'현재완료 have·has + 과거분사', pattern:/\b(?:have|has)\s+(?:(?:already|just|never|often|recently|long)\s+)?(?:been|changed|made|seen|found|learned|learnt|used|finished|done|become|given|shown|taken|heard|changed|grown|improved|developed)\b/i,
-    prompt:'그 마을은 지난 10년 동안 많이 변했다.', words:['a lot','change','over the last ten years','the town'], answer:'The town has changed a lot over the last ten years.',
-    check:'단수 주어 뒤에 has changed를 써서 지금까지 이어진 변화를 표현하세요.'
-  },
-  {
-    name:'동명사를 문장의 주어로 쓰기', pattern:/^(?:Learning|Reading|Watching|Thinking|Knowing|Writing|Making|Doing|Living|Looking|Trying|Working|Using|Sharing|Listening|Being|Taking|Understanding|Choosing|Seeing|Finding|Moving|Giving|Spending|Walking|Studying|Playing|Practicing|Accepting)\s+[^,]+/i,
-    prompt:'날마다 책을 읽는 것은 우리에게 도움이 된다.', words:['every day','help','read books','us'], answer:'Reading books every day helps us.',
-    check:'Reading books every day 전체가 하나의 주어이므로 helps를 쓰세요.'
-  },
-  {
-    name:'조동사 can 또는 could + 동사원형', pattern:/\b(?:can|could)\s+(?:(?:also|still|sometimes|often|even|not)\s+)?[a-z]+/i,
-    prompt:'작은 변화가 큰 차이를 만들 수 있다.', words:['a big difference','a small change','make'], answer:'A small change can make a big difference.',
-    check:'can 뒤에는 makes가 아니라 동사원형 make를 쓰세요.'
-  },
-  {
-    name:'that절을 목적어로 쓰기', pattern:/\b(?:think|thinks|thought|say|says|said|believe|believes|believed|notice|notices|show|shows|suggest|suggests|find|finds|found|learn|learns|learned|see|sees|saw|know|knows)\s+that\s+[a-z]+/i,
-    prompt:'나는 작은 변화가 중요하다고 생각한다.', words:['be','I','important','small changes','think'], answer:'I think that small changes are important.',
-    check:'that 다음에 주어 small changes와 동사 are를 써서 한 절을 만드세요.'
-  },
-  {
-    name:'등위접속사 but으로 두 생각 연결하기', pattern:/,\s+but\s+[a-z]+/i,
-    prompt:'그 계획은 간단하지만 많은 사람에게 도움이 될 수 있다.', words:['be','can','help','it','many people','simple','the plan'], answer:'The plan is simple, but it can help many people.',
-    check:'but 양쪽에 주어와 동사를 갖춘 두 절을 쓰세요.'
-  },
-  {
-    name:'There is·are로 존재 표현하기', pattern:/\bthere\s+(?:is|are|was|were)\b/i,
-    prompt:'이 문제를 해결하는 방법은 여러 가지가 있다.', words:['several ways','solve','this problem'], answer:'There are several ways to solve this problem.',
-    check:'several ways가 복수이므로 There are를 쓰세요.'
-  },
-  {
-    name:'be동사 뒤의 형용사', pattern:/\b(?:am|is|are|was|were|be)\s+(?:(?:very|quite|often|still|not)\s+)?(?:important|helpful|useful|different|difficult|easy|hard|simple|clear|ready|possible|necessary|special|better|similar|common|close|open|safe|strong|happy|good|bad|small)\b/i,
-    prompt:'이 정보는 학생들에게 유용하다.', words:['be','students','this information','useful'], answer:'This information is useful to students.',
-    check:'단수로 취급하는 information 뒤에 is를 쓰고 형용사 useful을 연결하세요.'
-  },
-  {
-    name:'부정문 do·does·did + not', pattern:/\b(?:do not|does not|did not|don't|doesn't|didn't)\b/i,
-    prompt:'그 어린이는 모든 답을 알지는 못한다.', words:['all the answers','know','the child'], answer:'The child does not know all the answers.',
-    check:'단수 주어 뒤에 does not을 쓰고 know는 동사원형으로 두세요.'
-  },
-  {
-    name:'시간을 더하는 전치사구', pattern:/\b(?:at night|in the morning|after school|in the past|over time|at first|for a long time|during [a-z ]+)\b/i,
-    prompt:'그 학생은 방과 후에 책을 읽는다.', words:['a book','after school','read','the student'], answer:'The student reads a book after school.',
-    check:'단수 주어에 reads를 쓰고 after school로 시간을 덧붙이세요.'
-  },
-  {
-    name:'and로 두 동작 연결하기', pattern:/\band\s+(?:then\s+)?(?:make|makes|move|moves|help|helps|save|saves|follow|follows|return|returns|share|shares|build|builds|learn|learns|use|uses|give|gives|take|takes|form|forms|protect|protects|read|reads|write|writes|pull|pulls|push|pushes)\b/i,
-    prompt:'그 학생은 질문을 읽고 답을 쓴다.', words:['a question','an answer','read','the student','write'], answer:'The student reads a question and writes an answer.',
-    check:'같은 단수 주어에 reads와 writes를 모두 맞추고 and로 연결하세요.'
-  }
+  {name:'관계대명사 who', pattern:/\b(?:person|people|student|students|friend|friends|child|children|reader|readers|someone|anyone|worker|workers|parent|teacher|writer|artist|scientist)s?\s+who\b/i,
+    tip:'사람을 꾸미는 who절을 명사 바로 뒤에 두고, who 뒤 동사의 수를 앞 명사에 맞추세요.'},
+  {name:'관계대명사 that 또는 which', pattern:/\b(?:thing|things|book|books|way|ways|work|task|job|idea|ideas|word|words|story|stories|tool|tools|place|rule|rules|change|changes|device|form|forms|examples?|plants?|objects?|information|a machine|the machine|something)\s+(?:that|which)\b/i,
+    tip:'사물을 꾸미는 that·which절을 명사 바로 뒤에 두세요.'},
+  {name:'수동태 be + 과거분사', pattern:/\b(?:be|am|is|are|was|were|been|being)\s+(?:cleaned|made|used|built|written|called|seen|given|found|checked|designed|shared|taken|shown|chosen|allowed|removed|accepted|created|taught|changed|sold|saved|cut|read|replaced|put|needed|sent|protected)\b/i,
+    tip:'동작을 받는 대상을 주어로 쓰고 be동사 + 과거분사로 표현하세요.'},
+  {name:'전치사 뒤의 동명사', pattern:/\b(?:about|after|by|for|from|of|without|instead of|before|in)\s+(?!(?:some|any|no|every)thing\b|thing\b|morning\b|evening\b|spring\b|king\b|ceiling\b|during\b)[a-z]{2,}ing\b/i,
+    tip:'전치사 뒤에 동사가 올 때는 -ing 형태(동명사)로 바꾸세요.'},
+  {name:'목적을 나타내는 to부정사', pattern:/\b(?:in order to|(?:use|uses|used|using|help|helps|share|shares|shared|need|needs|save|saves|saved|start|starts|started)\b[^,.!?;]{3,58}\bto)\s+[a-z]+/i,
+    tip:'"~하기 위해"는 to + 동사원형으로 표현하세요.'},
+  {name:'동사의 목적어로 쓰는 to부정사', pattern:/\b(?:want|wants|wanted|hope|hopes|decide|decides|decided|plan|plans|planned|try|tries|tried|learn|learns|learned|offer|offers|offered)\s+to\s+[a-z]+/i,
+    tip:'want·decide·try 같은 동사 뒤에는 to + 동사원형을 목적어로 쓰세요.'},
+  {name:'의무를 나타내는 have to', pattern:/\b(?:have|has|had)\s+to\s+[a-z]+/i,
+    tip:'"~해야 한다"는 have to·has to + 동사원형으로 쓰고, 주어에 맞게 have/has를 고르세요.'},
+  {name:'조건을 나타내는 if절', pattern:/(?:^|[,;]\s*|\s)(?:if)\s+(?:a|an|the|we|you|they|it|people|someone|students|that|this)\b/i,
+    tip:'조건은 if + 주어 + 동사로 쓰고, 미래 의미라도 if절에는 현재시제를 쓰세요.'},
+  {name:'시간을 나타내는 when·before·after절', pattern:/\b(?:when|before|after|once|whenever|while)\s+(?:a|the|i|you|he|she|we|they|it|people|someone|students)\b/i,
+    tip:'시간을 나타내는 접속사 뒤에 주어와 동사를 갖춘 절을 쓰세요.'},
+  {name:'비교급 + than', pattern:/\b(?:more|less|fewer|better|worse|easier|harder|larger|smaller|longer|shorter|faster|slower)\b[^,.!?;]{0,36}\bthan\b/i,
+    tip:'비교급(-er 또는 more ~) 뒤에 than으로 비교 대상을 쓰세요.'},
+  {name:'양보를 나타내는 although·even though', pattern:/\b(?:although|even though|though|even if)\b/i,
+    tip:'"~이지만, ~이더라도"는 although·even though·even if절로 쓰세요.'},
+  {name:'이유를 나타내는 because절', pattern:/\bbecause\s+(?!of\b)[a-z]+/i,
+    tip:'because 뒤에는 주어와 동사를 갖춘 절을 쓰세요.'},
+  {name:'의문사가 이끄는 간접의문문', pattern:/\b(?:know|knows|knew|learn|learns|understand|understands|see|ask|asks|asked|notice|notices|decide|decides|wonder|wonders|show|shows|explain|explains)\b[^,.!?;]{0,18}\b(?:how|why|what|when|where|whether|which)\s+(?:the|a|it|he|she|i|we|you|they|people|a student)\b/i,
+    tip:'간접의문문은 의문사 + 주어 + 동사 순서예요. 의문문 어순으로 쓰지 않도록 주의하세요.'},
+  {name:'현재완료 have·has + 과거분사', pattern:/\b(?:have|has)\s+(?:(?:already|just|never|often|recently|long)\s+)?(?:been|changed|made|seen|found|learned|learnt|used|finished|done|become|given|shown|taken|heard|grown|improved|developed)\b/i,
+    tip:'과거부터 지금까지 이어지는 일은 have·has + 과거분사로 쓰세요.'},
+  {name:'동명사를 문장의 주어로 쓰기', pattern:/^(?:Learning|Reading|Watching|Thinking|Knowing|Writing|Making|Doing|Living|Looking|Trying|Working|Using|Sharing|Listening|Being|Taking|Understanding|Choosing|Seeing|Finding|Moving|Giving|Spending|Walking|Studying|Playing|Practicing|Accepting)\s+[^,]+/i,
+    tip:'-ing로 시작하는 동명사구 전체가 주어예요. 동명사 주어는 단수로 취급하세요.'},
+  {name:'조동사 can 또는 could + 동사원형', pattern:/\b(?:can|could)\s+(?:(?:also|still|sometimes|often|even|not)\s+)?[a-z]+/i,
+    tip:'can·could 뒤에는 항상 동사원형을 쓰세요.'},
+  {name:'that절을 목적어로 쓰기', pattern:/\b(?:think|thinks|thought|say|says|said|believe|believes|believed|notice|notices|show|shows|suggest|suggests|find|finds|found|learn|learns|learned|see|sees|saw|know|knows)\s+that\s+[a-z]+/i,
+    tip:'think·know·show 등의 목적어로 that + 주어 + 동사 절을 쓰세요.'},
+  {name:'등위접속사 but으로 두 생각 연결하기', pattern:/,\s+but\s+[a-z]+/i,
+    tip:'but 앞뒤에 각각 주어와 동사를 갖춘 두 절을 쓰세요.'},
+  {name:'There is·are로 존재 표현하기', pattern:/\bthere\s+(?:is|are|was|were)\b/i,
+    tip:'"~이 있다"는 There is·are로 쓰고, 뒤에 오는 명사의 수에 be동사를 맞추세요.'},
+  {name:'be동사 뒤의 형용사', pattern:/\b(?:am|is|are|was|were|be)\s+(?:(?:very|quite|often|still|not)\s+)?(?:important|helpful|useful|different|difficult|easy|hard|simple|clear|ready|possible|necessary|special|better|similar|common|close|open|safe|strong|happy|good|bad|small)\b/i,
+    tip:'주어의 상태는 be동사 + 형용사로 표현하세요.'},
+  {name:'부정문 do·does·did + not', pattern:/\b(?:do not|does not|did not|don't|doesn't|didn't)\b/i,
+    tip:'일반동사 부정문은 do·does·did + not + 동사원형으로 쓰세요.'},
+  {name:'시간을 더하는 전치사구', pattern:/\b(?:at night|in the morning|after school|in the past|over time|at first|for a long time|during [a-z ]+)\b/i,
+    tip:'시간을 나타내는 전치사구는 보통 문장 끝이나 맨 앞에 두세요.'},
+  {name:'and로 두 동작 연결하기', pattern:/\band\s+(?:then\s+)?(?:make|makes|move|moves|help|helps|save|saves|follow|follows|return|returns|share|shares|build|builds|learn|learns|use|uses|give|gives|take|takes|form|forms|protect|protects|read|reads|write|writes|pull|pulls|push|pushes)\b/i,
+    tip:'and로 연결한 두 동사의 시제와 형태를 같은 주어에 맞추세요.'}
 ];
+const basicWritingRule = {name:'주어와 동사로 문장 만들기', tip:'우리말에서 주어와 동사를 먼저 찾아 영어 어순(주어 + 동사 + 나머지)으로 배열하세요.'};
 
 function writingFor(passage) {
-  const seen = new Set();
-  return writingGrammar.flatMap(rule => {
-    const index = passage.sentences.findIndex(([sentence]) => rule.pattern.test(sentence));
-    const family = rule.name.startsWith('관계대명사') ? '관계대명사' : rule.name;
-    if (index < 0 || seen.has(family)) return [];
-    seen.add(family);
-    return [{...rule,quote:passage.sentences[index][0],sentenceNumber:index + 1}];
-  }).slice(0,3);
+  const family = rule => rule.name.startsWith('관계대명사') ? '관계대명사' : rule.name;
+  const rows = passage.sentences.map(([english,korean],index) => {
+    const words = english.split(/\s+/).length;
+    return {english,korean,index,words,matches:writingGrammar.filter(rule => rule.pattern.test(english))};
+  }).filter(row => row.korean && row.korean.trim() && row.words >= 4);
+  // Beginners: favour sentences of 7-18 words; a sentence that shows several grammar points ranks a little higher.
+  const fit = row => Math.abs(Math.min(Math.max(row.words,7),18) - row.words) * 2 + (row.words > 25 ? 40 : 0) - Math.min(row.matches.length,3);
+  const chosen = [];
+  const usedSentences = new Set();
+  const usedFamilies = new Set();
+  const take = (row,rule) => {
+    usedSentences.add(row.index);
+    usedFamilies.add(family(rule));
+    chosen.push({row,rule});
+  };
+  // 1) one sentence per grammar point, each grammar point and each sentence used once
+  for (const allowRepeatFamily of [false,true]) {
+    for (const rule of writingGrammar) {
+      if (chosen.length >= 3) break;
+      if (!allowRepeatFamily && usedFamilies.has(family(rule))) continue;
+      const best = rows.filter(row => !usedSentences.has(row.index) && row.matches.includes(rule))
+        .sort((a,b) => fit(a) - fit(b) || a.index - b.index)[0];
+      if (best && fit(best) < 40) take(best,rule);
+    }
+  }
+  // 2) passages with few grammar points: use the remaining best-sized sentences
+  rows.filter(row => !usedSentences.has(row.index)).sort((a,b) => fit(a) - fit(b) || a.index - b.index)
+    .slice(0,Math.max(0,3 - chosen.length)).forEach(row => take(row,row.matches[0] || basicWritingRule));
+  return chosen.sort((a,b) => a.row.index - b.row.index).map(({row,rule}) => {
+    const focus = rule.pattern ? (row.english.match(rule.pattern)?.[0] || '').trim().replace(/^[,;]\s*/,'') : '';
+    return {
+      name:rule.name,
+      prompt:row.korean,
+      words:row.english.split(/\s+/).map(word => word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g,'')).filter(Boolean),
+      answer:row.english,
+      check:(focus ? '핵심 표현 · ' + focus + ' — ' : '') + rule.tip,
+      sentenceNumber:row.index + 1,
+      draftKey:'s' + (row.index + 1)
+    };
+  });
 }
 
 function renderQuiz(passage,key) {
@@ -3867,34 +3831,31 @@ function renderQuiz(passage,key) {
 function renderWritten(passage,key) {
   const entries = writingFor(passage);
   replace(byId('written'),element('h2','','주관식 3문제 · 영작'),...entries.map((task,index) => {
-    const {name,prompt,words,answer,check,quote,sentenceNumber} = task;
+    const {name,prompt,words,answer,check,sentenceNumber,draftKey} = task;
     const number = index + 3;
     const wrapper = element('div','question written-question');
     const id = 'written-answer-' + number;
     const label = element('label','',number + '. ' + prompt);
     label.htmlFor = id;
     const grammar = element('p','hint','사용할 문법 · ' + name);
-    const reference = element('blockquote','hint',quote);
-    reference.lang = 'en';
-    const wordBank = element('p','hint','쓸 단어 · ' + [...words].sort((a,b) => a.localeCompare(b,'en')).join(' · '));
+    const wordBank = element('p','hint','본문 ' + sentenceNumber + '번째 문장 · 쓸 단어 · ' + [...words].sort((a,b) => a.localeCompare(b,'en')).join(' · '));
     wordBank.id = id + '-words';
     const input = element('textarea');
     input.id = id;
     input.rows = 2;
     input.lang = 'en';
     input.setAttribute('aria-describedby',wordBank.id);
-    input.value = record(key).writing?.[name] || '';
+    input.value = record(key).writing?.[draftKey] || '';
     input.onchange = () => {
       const current = record(key);
       const drafts = current.writing ||= {};
-      if (input.value.trim()) drafts[name] = input.value.trim();
-      else delete drafts[name];
+      if (input.value.trim()) drafts[draftKey] = input.value.trim();
+      else delete drafts[draftKey];
       updateRecord(key,current);
     };
     const model = element('p','',answer);
     model.lang = 'en';
-    wrapper.append(label,grammar,details('본문 ' + sentenceNumber + '번째 문장 보기',reference),
-      wordBank,input,details('예시 답안과 확인 기준',model,element('p','hint',check)));
+    wrapper.append(label,grammar,wordBank,input,details('예시 답안과 확인 기준',model,element('p','hint',check)));
     return wrapper;
   }));
 }
