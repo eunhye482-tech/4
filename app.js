@@ -325,7 +325,7 @@ function wordButton(word) {
     const save = byId('save');
     save.disabled = !korean;
     const selection = byId('selection');
-    const anchor = button.closest('.reading, .chunk, .full-sentence');
+    const anchor = button.closest('.reading, .chunk, .full-text');
     anchor.after(selection);
     selection.hidden = false;
     selection.scrollIntoView({block:'nearest'});
@@ -892,12 +892,15 @@ function renderPassage(passage,key) {
   const vocabulary = new Map(passage.words.map(word => [vocabularyKey(word[0]),word]));
   const fullText = byId('fullText');
   fullText.replaceChildren();
-  passage.sentences.forEach(([sentence]) => {
-    const paragraph = element('p','sentence full-sentence');
-    paragraph.lang = 'en';
-    vocabularyText(paragraph,sentence,vocabulary);
-    fullText.append(paragraph);
+  const paragraph = element('p','full-text');
+  paragraph.lang = 'en';
+  passage.sentences.forEach(([sentence],index) => {
+    if (index) paragraph.append(' ');
+    const span = element('span');
+    vocabularyText(span,sentence,vocabulary);
+    paragraph.append(span);
   });
+  fullText.append(paragraph);
   byId('passageWords')?.closest('details')?.remove();
   replace(byId('sentences'),...passage.sentences.map(([english,korean,audio],index) => {
     const card = element('article','card');
@@ -3853,11 +3856,49 @@ function renderWritten(passage,key) {
       else delete drafts[draftKey];
       updateRecord(key,current);
     };
-    const model = element('p','',answer);
-    model.lang = 'en';
-    wrapper.append(label,grammar,wordBank,input,details('예시 답안과 확인 기준',model,element('p','hint',check)));
+    wrapper.append(label,grammar,wordBank,input,...answerBlanks(answer,passage,check));
     return wrapper;
   }));
+}
+
+// One underline per word of the model answer; punctuation is printed. Tapping a blank shows and pronounces that word.
+function answerBlanks(answer,passage,check) {
+  const local = new Map(passage.words.map(word => [vocabularyKey(word[0]),word]));
+  const line = element('div','answer-line');
+  line.lang = 'en';
+  const blanks = [];
+  for (const [token] of answer.matchAll(/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*|[^\sA-Za-z0-9]+/g)) {
+    if (!/[A-Za-z0-9]/.test(token)) {
+      line.append(element('span','punct',token));
+      continue;
+    }
+    const blank = element('button','blank',token);
+    blank.type = 'button';
+    blank.style.minWidth = Math.max(3,token.length + 1) + 'ch';
+    blank.setAttribute('aria-label',(blanks.length + 1) + '번째 단어 보기');
+    blank.onclick = () => {
+      if (!blank.classList.contains('shown')) {
+        blank.classList.add('shown');
+        blank.removeAttribute('aria-label');
+      }
+      speak(lookupWord(token,local)[2],token);
+    };
+    blanks.push(blank);
+    line.append(blank);
+  }
+  const count = element('p','hint','정답 ' + blanks.length + '단어 · 밑줄을 누르면 단어가 하나씩 나와요.');
+  const all = element('button','','정답 모두 보기');
+  all.type = 'button';
+  all.onclick = () => blanks.forEach(blank => { blank.classList.add('shown'); blank.removeAttribute('aria-label'); });
+  const hide = element('button','','다시 가리기');
+  hide.type = 'button';
+  hide.onclick = () => blanks.forEach((blank,index) => {
+    blank.classList.remove('shown');
+    blank.setAttribute('aria-label',(index + 1) + '번째 단어 보기');
+  });
+  const actions = element('div','answer-actions');
+  actions.append(all,hide);
+  return [count,line,actions,element('p','hint',check)];
 }
 
 function renderBooks() {
