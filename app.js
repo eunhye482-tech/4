@@ -2,6 +2,11 @@ const byId = id => document.getElementById(id);
 const guestMode = new URLSearchParams(location.search).get('mode') === 'guest';
 const accountScope = document.querySelector('meta[name="midterm-account"]')?.content;
 const keyPrefix = accountScope ? 'reading4:student:' + accountScope : 'reading4';
+// 초급은 /4/, 중급은 /4/intermediate/ 페이지에서 같은 app.js를 써요. 단어장은 함께 쓰고 학습 기록은 따로 저장해요.
+const readingLevel = window.readingLevel || 'beginner';
+const levelSuffix = readingLevel === 'beginner' ? '' : ':' + readingLevel;
+const dataBase = window.readingDataBase || 'data/';
+const audioBase = window.readingAudioBase || 'audio/';
 let temporaryStorage = new Map();
 if (guestMode && window.parent !== window) {
   try {
@@ -10,8 +15,8 @@ if (guestMode && window.parent !== window) {
 }
 const keys = {
   books:keyPrefix + ':books',
-  progress:keyPrefix + ':progress',
-  resume:keyPrefix + ':resume'
+  progress:keyPrefix + ':progress' + levelSuffix,
+  resume:keyPrefix + ':resume' + levelSuffix
 };
 const skillNames = ['주제 찾기','문장 의미 추론'];
 const sets = new Map(readingIndex.map(set => [set.id,set]));
@@ -32,7 +37,7 @@ let playbackRequest = 0;
 let activeKey = '';
 let activeUntil = 0;
 let lastTick = performance.now();
-let level = 'beginner';
+let level = readingLevel;
 
 function read(key,fallback) {
   try { return JSON.parse(guestMode ? temporaryStorage.get(key) : localStorage.getItem(key)) || fallback; }
@@ -110,7 +115,7 @@ function loadSet(id) {
   if (!loadedSets.has(id)) {
     const pending = new Promise((resolve,reject) => {
       const script = element('script');
-      script.src = 'data/' + id + '.js?v=1';
+      script.src = dataBase + id + '.js?v=1';
       script.onload = () => {
         script.remove();
         if (window.readingSets[id]) resolve(window.readingSets[id]);
@@ -174,11 +179,13 @@ async function openPassage(remember = true) {
 function showLevel(next) {
   captureTime();
   activeUntil = 0;
+  if (next === 'beginner' && readingLevel !== 'beginner') { location.href = '../' + location.search; return; }
+  if (next === 'intermediate' && readingLevel !== 'intermediate') { location.href = 'intermediate/' + location.search; return; }
   level = next;
-  const isBeginner = next === 'beginner';
+  const isBeginner = next === readingLevel;
   byId('beginner').hidden = !isBeginner;
   byId('levelStatus').hidden = isBeginner;
-  byId('levelStatus').textContent = (next === 'intermediate' ? '중급' : '고급') + ' 자료를 준비 중이에요.';
+  byId('levelStatus').textContent = '고급 자료를 준비 중이에요.';
   Array.prototype.forEach.call(byId('levels').querySelectorAll('button'),button => {
     button.setAttribute('aria-pressed',String(button.dataset.level === next));
   });
@@ -278,7 +285,7 @@ function speak(id,text = '') {
   player.onerror = () => {
     if (player.error) offerPlayer();
   };
-  player.src = 'audio/' + Math.floor((id - 1) / 512) + '/' + id + '.mp3';
+  player.src = audioBase + Math.floor((id - 1) / 512) + '/' + id + '.mp3';
   const playback = player.play();
   if (playback) playback.catch(error => {
     if (error.name !== 'AbortError') offerPlayer();
@@ -908,7 +915,7 @@ function renderPassage(passage,key) {
     const listen = element('button','number',String(index + 1).padStart(2,'0'));
     listen.type = 'button';
     listen.setAttribute('aria-label',(index + 1) + '번 문장 듣기');
-    listen.onclick = () => speak(audio);
+    listen.onclick = () => speak(audio,english);
     const line = element('p','sentence');
     line.lang = 'en';
     vocabularyText(line,english,vocabulary);
@@ -3607,7 +3614,7 @@ function passageQuestionRows(passage) {
 }
 
 function questionsFor(passage,key) {
-  const authored = authoredReadingQuestions.get(key);
+  const authored = readingLevel === 'beginner' && authoredReadingQuestions.get(key);
   if (authored) return authored;
   const {rows,overlap} = passageQuestionRows(passage);
   const ranked = [...rows].sort((a,b) => b.topicScore - a.topicScore);
@@ -3966,7 +3973,7 @@ function renderDashboard() {
 
 function captureTime() {
   const now = performance.now();
-  if (activeKey && level === 'beginner' && !byId('study').hidden && !document.hidden && activeUntil > lastTick) {
+  if (activeKey && level === readingLevel && !byId('study').hidden && !document.hidden && activeUntil > lastTick) {
     const seconds = Math.max(0,Math.min(now,activeUntil) - lastTick) / 1000;
     if (seconds) {
       const entry = record(activeKey);
@@ -3980,7 +3987,7 @@ function captureTime() {
 function touchActivity(event) {
   if (event && event.target && !byId('reading').contains(event.target)) return;
   captureTime();
-  if (activeKey && level === 'beginner' && !byId('study').hidden && !document.hidden) {
+  if (activeKey && level === readingLevel && !byId('study').hidden && !document.hidden) {
     activeUntil = lastTick + 60000;
     const saved = read(keys.resume,null);
     if (!saved) {
