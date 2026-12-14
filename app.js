@@ -3834,29 +3834,14 @@ function renderQuiz(passage,key) {
 function renderWritten(passage,key) {
   const entries = writingFor(passage);
   replace(byId('written'),element('h2','','주관식 3문제 · 영작'),...entries.map((task,index) => {
-    const {name,prompt,words,answer,check,sentenceNumber,draftKey} = task;
+    const {name,prompt,words,answer,check,sentenceNumber} = task;
     const number = index + 3;
     const wrapper = element('div','question written-question');
-    const id = 'written-answer-' + number;
-    const label = element('label','',number + '. ' + prompt);
-    label.htmlFor = id;
+    const label = element('p','',number + '. ' + prompt);
+    label.style.fontWeight = '700';
     const grammar = element('p','hint','사용할 문법 · ' + name);
     const wordBank = element('p','hint','본문 ' + sentenceNumber + '번째 문장 · 쓸 단어 · ' + [...words].sort((a,b) => a.localeCompare(b,'en')).join(' · '));
-    wordBank.id = id + '-words';
-    const input = element('textarea');
-    input.id = id;
-    input.rows = 2;
-    input.lang = 'en';
-    input.setAttribute('aria-describedby',wordBank.id);
-    input.value = record(key).writing?.[draftKey] || '';
-    input.onchange = () => {
-      const current = record(key);
-      const drafts = current.writing ||= {};
-      if (input.value.trim()) drafts[draftKey] = input.value.trim();
-      else delete drafts[draftKey];
-      updateRecord(key,current);
-    };
-    wrapper.append(label,grammar,wordBank,input,...answerBlanks(answer,passage,check));
+    wrapper.append(label,grammar,wordBank,...answerBlanks(answer,passage,check));
     return wrapper;
   }));
 }
