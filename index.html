@@ -83,6 +83,14 @@ dialog::backdrop{background:#142b4870}
 .library>div{display:flex;align-items:center;gap:8px}
 .overview{margin:14px 0}.overview summary,.reading-notes summary{font-weight:700;cursor:pointer}
 .overview p{margin:12px 0 0}.chunk{overflow-wrap:anywhere}
+.full-text{font:clamp(1.05rem,2vw,1.3rem)/1.75 Georgia,serif;margin:12px 0 0;overflow-wrap:anywhere}
+.answer-line{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 6px;margin:.6rem 0;font:clamp(1.05rem,2vw,1.25rem)/1.4 Georgia,serif}
+.answer-line .punct{margin-left:-4px}
+.blank{min-height:44px;min-width:3.2ch;padding:0 4px 2px;border:0;border-bottom:2px solid var(--blue);border-radius:0;background:transparent;font:inherit;color:var(--blue);vertical-align:bottom}
+.blank:not(.shown){color:transparent}
+.blank:not(.shown):hover{background:var(--soft)}
+.blank.shown{font-weight:600;cursor:default}
+.answer-actions{display:flex;gap:8px;flex-wrap:wrap}
 #resume{margin-top:5px}
 @media(max-width:420px){.library>div{display:grid;flex:1 1 42%}.library select{width:100%}.levels button{text-align:center}}
 
@@ -116,9 +124,9 @@ dialog::backdrop{background:#142b4870}
 <button id="retry" type="button" hidden>다시 불러오기</button>
 <div id="reading" hidden>
 <h2 id="readingTitle"></h2>
+<details class="quiz-wrap overview" open><summary>전체 지문</summary><p class="hint">먼저 지문 전체를 쭉 읽어 보세요. 단어를 누르면 뜻을 볼 수 있어요.</p><div id="fullText" lang="en"></div></details>
 <p class="hint">문장 앞 번호로 문장을 듣고, 본문에서 단어나 표현을 누르면 발음과 뜻을 확인할 수 있어요.</p>
 <p class="meta" id="count" role="status"></p>
-<details class="quiz-wrap overview"><summary>전체 지문 읽기</summary><div id="fullText" lang="en"></div></details>
 <div id="sentences"></div>
 <div class="quiz-wrap"><h2>객관식 2문제 · 5지선다</h2><form id="quiz"></form><div id="written"></div></div>
 </div>
@@ -148,6 +156,6 @@ dialog::backdrop{background:#142b4870}
 </main>
 <script src="data/index.js"></script>
 <script src="data/vocabulary.js?v=1"></script>
-<script src="app.js?v=33dae24"></script>
+<script src="app.js?v=fulltext1"></script>
 </body>
 </html>
