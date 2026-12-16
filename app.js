@@ -210,6 +210,25 @@ function showSection(section) {
 }
 
 const player = byId('audioPlayer');
+const speedKey = keyPrefix + ':speed' + levelSuffix;
+const speedOptions = [0.5,0.6,0.7,0.8,0.9,1];
+let playbackSpeed = Number(read(speedKey,readingLevel === 'intermediate' ? 1 : 0.7));
+if (!speedOptions.includes(playbackSpeed)) playbackSpeed = readingLevel === 'intermediate' ? 1 : 0.7;
+const speedSelect = byId('speed');
+if (speedSelect) {
+  replace(speedSelect,...speedOptions.map(value => {
+    const option = element('option','',value === 1 ? '보통 (1배)' : value + '배');
+    option.value = String(value);
+    return option;
+  }));
+  speedSelect.value = String(playbackSpeed);
+  speedSelect.onchange = () => {
+    playbackSpeed = Number(speedSelect.value);
+    store(speedKey,playbackSpeed);
+    player.defaultPlaybackRate = playbackSpeed;
+    player.playbackRate = playbackSpeed;
+  };
+}
 
 const speech = window.speechSynthesis;
 let cancelVoiceWait;
@@ -239,7 +258,7 @@ function speakEnglish(text) {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang.replace(/_/g,'-');
-    utterance.rate = 0.9;
+    utterance.rate = Math.max(0.5,playbackSpeed * 0.9);
     utterance.onerror = () => {
       if (request === playbackRequest) notify('영어 음성을 재생할 수 없어요. 기기의 영어 음성 설정을 확인해 주세요.');
     };
@@ -286,6 +305,9 @@ function speak(id,text = '') {
     if (player.error) offerPlayer();
   };
   player.src = audioBase + Math.floor((id - 1) / 512) + '/' + id + '.mp3';
+  player.defaultPlaybackRate = playbackSpeed;
+  player.playbackRate = playbackSpeed;
+  player.preservesPitch = true;
   const playback = player.play();
   if (playback) playback.catch(error => {
     if (error.name !== 'AbortError') offerPlayer();

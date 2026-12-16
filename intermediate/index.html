@@ -26,6 +26,7 @@ main{padding-block:clamp(26px,5vw,56px)}
 h1{font-size:clamp(1.8rem,4vw,2.85rem);margin:.25em 0;letter-spacing:-.05em}
 p{line-height:1.55}
 .hint,.meta,.meaning{color:var(--muted)}
+.speed-row{display:flex;align-items:center;gap:10px;margin:0 0 14px}
 .toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:24px 0 18px}
 select,input{border:1px solid #b9c9da;background:var(--white);border-radius:9px;padding:10px;min-height:44px;max-width:100%}
 .card{display:grid;grid-template-columns:minmax(0,1fr);background:var(--white);border:1px solid var(--line);border-radius:16px;margin:0 0 14px;padding:clamp(15px,2.5vw,25px);gap:12px}
@@ -127,6 +128,7 @@ dialog::backdrop{background:#142b4870}
 <details class="quiz-wrap overview" open><summary>전체 지문</summary><p class="hint">먼저 지문 전체를 쭉 읽어 보세요. 단어를 누르면 뜻을 볼 수 있어요.</p><div id="fullText" lang="en"></div></details>
 <p class="hint">문장 앞 번호로 문장을 듣고, 본문에서 단어나 표현을 누르면 발음과 뜻을 확인할 수 있어요.</p>
 <p class="meta" id="count" role="status"></p>
+<div class="speed-row"><label for="speed">듣기 속도</label><select id="speed"></select></div>
 <div id="sentences"></div>
 <div class="quiz-wrap"><h2>객관식 2문제 · 5지선다</h2><form id="quiz"></form><div id="written"></div></div>
 </div>
@@ -157,6 +159,6 @@ dialog::backdrop{background:#142b4870}
 <script>window.readingLevel='intermediate';window.readingDataBase='data/';window.readingAudioBase='../audio/';</script>
 <script src="data/index.js?v=731"></script>
 <script src="../data/vocabulary.js?v=1"></script>
-<script src="../app.js?v=mid1"></script>
+<script src="../app.js?v=speed1"></script>
 </body>
 </html>
